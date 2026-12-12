@@ -64,26 +64,33 @@ API REST completamente funcional con arquitectura en capas, tests exhaustivos y 
 
 ## 🏗️ Arquitectura Implementada
 
-```
-FastAPI App
-    │
-    ├── Router Layer (app/routes/tasks.py)
-    │   ├── GET /tasks/
-    │   ├── GET /tasks/{id}
-    │   ├── POST /tasks/
-    │   ├── PUT /tasks/{id}
-    │   └── DELETE /tasks/{id}
-    │
-    ├── Service Layer (app/services/task_service.py)
-    │   ├── create_task()
-    │   ├── get_task()
-    │   ├── get_all_tasks()
-    │   ├── update_task()
-    │   └── delete_task()
-    │
-    └── Data Layer (app/database.py)
-        ├── TaskDatabase (in-memory)
-        └── CRUD operations
+```mermaid
+flowchart TD
+    APP["FastAPI App"]
+    APP --> R
+    APP --> S
+    APP --> D
+    subgraph R ["Router Layer (app/routes/tasks.py)"]
+        direction TB
+        R1["GET /tasks/"]
+        R2["GET /tasks/{id}"]
+        R3["POST /tasks/"]
+        R4["PUT /tasks/{id}"]
+        R5["DELETE /tasks/{id}"]
+    end
+    subgraph S ["Service Layer (app/services/task_service.py)"]
+        direction TB
+        S1["create_task()"]
+        S2["get_task()"]
+        S3["get_all_tasks()"]
+        S4["update_task()"]
+        S5["delete_task()"]
+    end
+    subgraph D ["Data Layer (app/database.py)"]
+        direction TB
+        D1["TaskDatabase (in-memory)"]
+        D2["CRUD operations"]
+    end
 ```
 
 ---

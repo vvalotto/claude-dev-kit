@@ -181,11 +181,12 @@ app/
 
 ### Flujo de Request
 
-```
-Cliente → Endpoint → Service → Repository → Database
-         ↓          ↓          ↓
-       Auth     Business   Data Access
-     Validation  Logic
+```mermaid
+flowchart LR
+    Cliente --> Endpoint --> Service --> Repository --> Database
+    Endpoint -.- A["Auth Validation"]
+    Service -.- B["Business Logic"]
+    Repository -.- C["Data Access"]
 ```
 ```
 

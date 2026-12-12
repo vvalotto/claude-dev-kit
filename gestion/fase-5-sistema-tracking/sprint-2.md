@@ -196,46 +196,42 @@ tracking/
 
 ### Flujo de Tracking en /implement-us
 
-```
-Usuario ejecuta: /implement-us US-001
-
-1. Fase 0: Validación de Contexto
-   → TimeTracker.start_tracking()
-   → TimeTracker.start_phase(0, "Validación de Contexto")
-   → ... trabajo ...
-   → TimeTracker.end_phase(0)
-
-2. Fase 1: Generación de Escenarios BDD
-   → TimeTracker.start_phase(1, "Generación de Escenarios BDD")
-   → ... trabajo ...
-   → TimeTracker.end_phase(1)
-
-3-8. Fases 2-8: Similar
-   → start_phase() → trabajo → end_phase()
-
-9. Fase 9: Reporte Final
-   → TimeTracker.start_phase(9, "Reporte Final")
-   → TimeTracker.end_tracking()
-   → Generar reporte completo con métricas
+```mermaid
+flowchart TD
+    U["Usuario ejecuta: /implement-us US-001"]
+    subgraph F0 ["1. Fase 0: Validación de Contexto"]
+        direction TB
+        F0a["TimeTracker.start_tracking()"] --> F0b["TimeTracker.start_phase(0, &quot;Validación de Contexto&quot;)"] --> F0c["... trabajo ..."] --> F0d["TimeTracker.end_phase(0)"]
+    end
+    subgraph F1 ["2. Fase 1: Generación de Escenarios BDD"]
+        direction TB
+        F1a["TimeTracker.start_phase(1, &quot;Generación de Escenarios BDD&quot;)"] --> F1b["... trabajo ..."] --> F1c["TimeTracker.end_phase(1)"]
+    end
+    subgraph F28 ["3-8. Fases 2-8: Similar"]
+        direction TB
+        F2a["start_phase()"] --> F2b["trabajo"] --> F2c["end_phase()"]
+    end
+    subgraph F9 ["9. Fase 9: Reporte Final"]
+        direction TB
+        F9a["TimeTracker.start_phase(9, &quot;Reporte Final&quot;)"] --> F9b["TimeTracker.end_tracking()"] --> F9c["Generar reporte completo con métricas"]
+    end
+    U --> F0 --> F1 --> F28 --> F9
 ```
 
 ### Pausas Manuales
 
-```
-Durante cualquier fase:
-
-Usuario: /track-pause "Reunión del equipo"
-→ TimeTracker.pause("Reunión del equipo")
-→ Timestamp de inicio de pausa guardado
-→ Tracking actual PAUSADO
-
-... tiempo pasa (reunión) ...
-
-Usuario: /track-resume
-→ TimeTracker.resume()
-→ Timestamp de fin de pausa guardado
-→ Duración calculada y guardada
-→ Tracking reanudado
+```mermaid
+sequenceDiagram
+    actor U as Usuario
+    participant T as TimeTracker
+    Note over U,T: Durante cualquier fase
+    U->>T: /track-pause "Reunión del equipo"
+    T->>T: pause("Reunión del equipo")
+    Note right of T: Timestamp de inicio de pausa guardado<br/>Tracking actual PAUSADO
+    Note over U,T: ... tiempo pasa (reunión) ...
+    U->>T: /track-resume
+    T->>T: resume()
+    Note right of T: Timestamp de fin de pausa guardado<br/>Duración calculada y guardada<br/>Tracking reanudado
 ```
 
 ---

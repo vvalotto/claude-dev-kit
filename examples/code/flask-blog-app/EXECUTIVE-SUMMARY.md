@@ -51,14 +51,12 @@ Se implementó exitosamente una **aplicación web de blog completa** usando Flas
 
 ### Architecture
 
-```
-Application Factory + Blueprint (MVC-like)
-
-Model (Post dataclass)
-  ↓
-Controller (Flask routes)
-  ↓
-View (Jinja2 templates)
+```mermaid
+---
+title: Application Factory + Blueprint (MVC-like)
+---
+flowchart TD
+    M["Model (Post dataclass)"] --> C["Controller (Flask routes)"] --> V["View (Jinja2 templates)"]
 ```
 
 ## Deliverables

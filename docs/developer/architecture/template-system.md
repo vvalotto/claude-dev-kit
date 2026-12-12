@@ -39,28 +39,12 @@ skills/implement-us/
 
 ### Flujo de Generación
 
-```
-┌─────────────────┐
-│ Historia de     │
-│ Usuario (US-001)│
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────────────────────────────────────┐
-│ Skill /implement-us                             │
-│                                                  │
-│ 1. Determina fase (BDD, Planning, etc.)         │
-│ 2. Carga template base                          │
-│ 3. Carga perfil activo (ej: pyqt-mvc)          │
-│ 4. Reemplaza variables {VAR}                    │
-│ 5. Inserta snippets {SNIPPET:id}               │
-└──────────────────┬──────────────────────────────┘
-                   │
-                   ▼
-         ┌──────────────────┐
-         │ Archivo Generado │
-         │ (feature/md/py)  │
-         └──────────────────┘
+```mermaid
+flowchart TD
+    US["Historia de Usuario<br/>(US-001)"]
+    SKILL["<b>Skill /implement-us</b><br/>1. Determina fase (BDD, Planning, etc.)<br/>2. Carga template base<br/>3. Carga perfil activo (ej: pyqt-mvc)<br/>4. Reemplaza variables {VAR}<br/>5. Inserta snippets {SNIPPET:id}"]
+    OUT["Archivo Generado<br/>(feature/md/py)"]
+    US --> SKILL --> OUT
 ```
 
 ---

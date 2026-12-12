@@ -100,36 +100,14 @@ El proyecto validó exitosamente que el Claude Dev Kit framework es una herramie
 
 ### Patrón: Layered Architecture con Flask Blueprints
 
-```
-┌─────────────────────────────────────┐
-│   HTTP Requests (JSON)              │
-└─────────────────┬───────────────────┘
-                  │
-┌─────────────────▼───────────────────┐
-│   Routes Layer (Blueprint)          │
-│   - Endpoints                       │
-│   - Request/Response handling       │
-│   - Serialization                   │
-└─────────────────┬───────────────────┘
-                  │
-┌─────────────────▼───────────────────┐
-│   Service Layer                     │
-│   - Business logic                  │
-│   - CRUD operations                 │
-│   - Validations                     │
-└─────────────────┬───────────────────┘
-                  │
-┌─────────────────▼───────────────────┐
-│   Database Layer                    │
-│   - In-memory storage (dict)        │
-│   - Auto-increment IDs              │
-└─────────────────┬───────────────────┘
-                  │
-┌─────────────────▼───────────────────┐
-│   Models Layer                      │
-│   - Dataclasses                     │
-│   - Email validation                │
-└─────────────────────────────────────┘
+```mermaid
+flowchart TD
+    HTTP["HTTP Requests (JSON)"]
+    ROUTES["<b>Routes Layer</b> (Blueprint)<br/>- Endpoints<br/>- Request/Response handling<br/>- Serialization"]
+    SVC["<b>Service Layer</b><br/>- Business logic<br/>- CRUD operations<br/>- Validations"]
+    DB["<b>Database Layer</b><br/>- In-memory storage (dict)<br/>- Auto-increment IDs"]
+    MOD["<b>Models Layer</b><br/>- Dataclasses<br/>- Email validation"]
+    HTTP --> ROUTES --> SVC --> DB --> MOD
 ```
 
 **Decisión**: Flask Blueprints elegido sobre Flask-RESTX por simplicidad y demostrabilidad (ver ADR-001)

@@ -45,17 +45,20 @@ Este plan organiza su resolución en tickets agrupados por archivo afectado y pr
 
 ## Diagrama de Dependencias
 
-```
-TICKET-080 (config.json) ──┬──► TICKET-086 (Fase 3)
-                            └──► TICKET-087 (Fase 4)
-
-TICKET-081 (end-tracking)  ──── independiente
-TICKET-082 (Fase 7)        ──── independiente
-TICKET-083 (Fase 0)        ──── independiente
-TICKET-084 (Fase 1)        ──── independiente
-TICKET-085 (Fase 2)        ──── independiente
-TICKET-088 (Fases 5-6)     ──── independiente
-TICKET-089 (Fases 8-9)     ──── independiente
+```mermaid
+flowchart LR
+    T080["TICKET-080<br/>(config.json)"] --> T086["TICKET-086<br/>(Fase 3)"]
+    T080 --> T087["TICKET-087<br/>(Fase 4)"]
+    subgraph IND ["Independientes"]
+        direction TB
+        T081["TICKET-081<br/>(end-tracking)"]
+        T082["TICKET-082<br/>(Fase 7)"]
+        T083["TICKET-083<br/>(Fase 0)"]
+        T084["TICKET-084<br/>(Fase 1)"]
+        T085["TICKET-085<br/>(Fase 2)"]
+        T088["TICKET-088<br/>(Fases 5-6)"]
+        T089["TICKET-089<br/>(Fases 8-9)"]
+    end
 ```
 
 **Ejecución paralela posible:** TICKET-081, TICKET-082, TICKET-083, TICKET-084, TICKET-085, TICKET-088, TICKET-089

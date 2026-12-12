@@ -103,37 +103,23 @@ austero (`generic-python`, sin dependencias externas).
 
 ### Patrón: Modular CLI con Argparse
 
-```
-┌─────────────────────────────────────┐
-│   Input: python -m csvtool <cmd>    │
-└─────────────────┬───────────────────┘
-                  │
-┌─────────────────▼───────────────────┐
-│   CLI Layer (cli.py)                │
-│   - Argparse parser                 │
-│   - Subcommand dispatcher           │
-│   - Exit code 0/1                   │
-└──────┬──────┬──────┬────────────────┘
-       │      │      │
-  ┌────▼──┐ ┌─▼───┐ ┌▼─────┐ ┌──────┐
-  │convert│ │filtr│ │merge │ │stats │
-  │  .py  │ │_cmd │ │ .py  │ │ .py  │
-  └───┬───┘ └──┬──┘ └──┬───┘ └──┬───┘
-      │        │        │        │
-  ┌───▼────────▼────────▼────────▼───┐
-  │   Utils Layer (validators.py)    │
-  │   - validate_file_exists()       │
-  │   - validate_csv_extension()     │
-  │   - validate_output_path()       │
-  └────────────────┬─────────────────┘
-                   │
-  ┌────────────────▼─────────────────┐
-  │   Models Layer (csv_data.py)     │
-  │   - @dataclass CsvData           │
-  │   - headers, rows                │
-  │   - row_count, column_count      │
-  │   - numeric_columns (property)   │
-  └──────────────────────────────────┘
+```mermaid
+flowchart TD
+    IN["Input: python -m csvtool &lt;cmd&gt;"]
+    CLI["<b>CLI Layer</b> (cli.py)<br/>- Argparse parser<br/>- Subcommand dispatcher<br/>- Exit code 0/1"]
+    subgraph CMDS ["commands/"]
+        direction LR
+        CONV["convert.py"]
+        FILT["filter_cmd.py"]
+        MERGE["merge.py"]
+        STATS["stats.py"]
+    end
+    UTILS["<b>Utils Layer</b> (validators.py)<br/>- validate_file_exists()<br/>- validate_csv_extension()<br/>- validate_output_path()"]
+    MODELS["<b>Models Layer</b> (csv_data.py)<br/>- @dataclass CsvData<br/>- headers, rows<br/>- row_count, column_count<br/>- numeric_columns (property)"]
+    IN --> CLI
+    CLI --> CONV & FILT & MERGE & STATS
+    CONV & FILT & MERGE & STATS --> UTILS
+    UTILS --> MODELS
 ```
 
 **Decisión clave**: Un módulo por comando (ver ADR-001) para máxima testabilidad.

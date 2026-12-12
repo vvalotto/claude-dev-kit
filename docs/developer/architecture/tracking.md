@@ -64,21 +64,17 @@ Archivos JSON con formato:
 
 ## Flujo de Datos
 
-```
-Usuario ejecuta /implement-us US-001
-    ↓
-TimeTracker.start_tracking()
-    ↓
-Para cada Fase (0-9):
-    TimeTracker.start_phase(N, name)
-    → Trabajo de implementación
-    TimeTracker.end_phase(N)
-    ↓
-TimeTracker.end_tracking()
-    ↓
-Archivo JSON guardado en .claude/tracking/
-    ↓
-Accesible via /track-report, /track-history
+```mermaid
+flowchart TD
+    A["Usuario ejecuta /implement-us US-001"] --> B["TimeTracker.start_tracking()"]
+    B --> C
+    subgraph C ["Para cada Fase (0-9)"]
+        direction TB
+        C1["TimeTracker.start_phase(N, name)"] --> C2["Trabajo de implementación"] --> C3["TimeTracker.end_phase(N)"]
+    end
+    C --> D["TimeTracker.end_tracking()"]
+    D --> E["Archivo JSON guardado en .claude/tracking/"]
+    E --> F["Accesible vía /track-report, /track-history"]
 ```
 
 ## Modelo de Datos

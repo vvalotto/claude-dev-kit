@@ -16,50 +16,17 @@ Mantener contexto entre sesiones de Claude Code:
 
 ## 🏗️ Arquitectura del Sistema
 
-```
-┌─────────────────────────────────────────────────────────┐
-│  SESIÓN ACTUAL (trabajando con Claude)                  │
-│  - Implementas código                                   │
-│  - Haces commits                                        │
-│  - Tomas decisiones                                     │
-└────────────────────┬────────────────────────────────────┘
-                     │
-                     ▼ /exit o Ctrl+D
-┌─────────────────────────────────────────────────────────┐
-│  HOOK SessionEnd (automático)                           │
-│  Script: .claude/hooks/save-session.sh                  │
-│  ├─ Guarda metadata (timestamp, git status, etc.)      │
-│  ├─ Guarda path del transcript                         │
-│  └─ Crea flag "resumen pendiente"                      │
-└────────────────────┬────────────────────────────────────┘
-                     │
-                     ▼ Sesión cerrada
-┌─────────────────────────────────────────────────────────┐
-│  MEMORIA PERSISTENTE                                    │
-│  ~/.claude/projects/.../memory/                         │
-│  ├─ session-metadata.json     (metadata de última sesión)
-│  ├─ session-needs-summary.flag (marcador)              │
-│  ├─ session-current.md        (resumen + próximas)     │
-│  └─ session-history.md        (historial completo)     │
-└────────────────────┬────────────────────────────────────┘
-                     │
-                     ▼ Inicia nueva sesión
-┌─────────────────────────────────────────────────────────┐
-│  NUEVA SESIÓN                                           │
-│  Usuario ejecuta: /resume                              │
-└────────────────────┬────────────────────────────────────┘
-                     │
-                     ▼ Skill /resume invocado
-┌─────────────────────────────────────────────────────────┐
-│  RESTAURACIÓN DE CONTEXTO (Skill resume)              │
-│  1. Leo session-metadata.json                           │
-│  2. Leo session-current.md                             │
-│  3. Leo session-history.md                             │
-│  4. Genero resumen inteligente                         │
-│  5. Muestro: resumen + próximas actividades            │
-│  6. Actualizo archivos de tracking                     │
-│  7. Elimino flag (si existe)                           │
-└─────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    S1["<b>SESIÓN ACTUAL</b> (trabajando con Claude)<br/>- Implementas código<br/>- Haces commits<br/>- Tomas decisiones"]
+    S2["<b>HOOK SessionEnd</b> (automático)<br/>Script: .claude/hooks/save-session.sh<br/>- Guarda metadata (timestamp, git status, etc.)<br/>- Guarda path del transcript<br/>- Crea flag &quot;resumen pendiente&quot;"]
+    S3["<b>MEMORIA PERSISTENTE</b><br/>~/.claude/projects/.../memory/<br/>- session-metadata.json (metadata de última sesión)<br/>- session-needs-summary.flag (marcador)<br/>- session-current.md (resumen + próximas)<br/>- session-history.md (historial completo)"]
+    S4["<b>NUEVA SESIÓN</b><br/>Usuario ejecuta: /resume"]
+    S5["<b>RESTAURACIÓN DE CONTEXTO</b> (Skill resume)<br/>1. Leo session-metadata.json<br/>2. Leo session-current.md<br/>3. Leo session-history.md<br/>4. Genero resumen inteligente<br/>5. Muestro: resumen + próximas actividades<br/>6. Actualizo archivos de tracking<br/>7. Elimino flag (si existe)"]
+    S1 -->|"/exit o Ctrl+D"| S2
+    S2 -->|"Sesión cerrada"| S3
+    S3 -->|"Inicia nueva sesión"| S4
+    S4 -->|"Skill /resume invocado"| S5
 ```
 
 ---

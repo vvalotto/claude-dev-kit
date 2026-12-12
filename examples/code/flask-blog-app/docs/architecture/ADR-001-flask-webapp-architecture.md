@@ -127,12 +127,9 @@ class Database:
 
 ### 6. Arquitectura MVC-like
 
-```
-Model (models/post.py)
-  ↓
-Controller (routes/blog.py)
-  ↓
-View (templates/*.html)
+```mermaid
+flowchart TD
+    M["Model (models/post.py)"] --> C["Controller (routes/blog.py)"] --> V["View (templates/*.html)"]
 ```
 
 **Componentes**:
@@ -299,18 +296,13 @@ flask-blog-app/
 
 ### Flujo de Datos
 
-```
-User Request
-  ↓
-Flask Route (Controller)
-  ↓
-Form Validation (if POST)
-  ↓
-Database Operation (Model)
-  ↓
-Template Rendering (View)
-  ↓
-HTML Response
+```mermaid
+flowchart TD
+    A["User Request"] --> B["Flask Route (Controller)"]
+    B --> C["Form Validation (if POST)"]
+    C --> D["Database Operation (Model)"]
+    D --> E["Template Rendering (View)"]
+    E --> F["HTML Response"]
 ```
 
 ### Testing Strategy
