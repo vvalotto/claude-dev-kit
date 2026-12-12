@@ -240,3 +240,6 @@ Desktop.ini
 
 # Project-specific temporary files
 # (None yet, add as needed during development)
+
+# Claude Code: configuración personal (no versionar)
+.claude/settings.local.json
