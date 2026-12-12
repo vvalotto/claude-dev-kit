@@ -329,8 +329,9 @@ Feature: Subscription management
 
 **Orden obligatorio (Dependency Rule — de adentro hacia afuera):**
 
-```
-Entities → Ports → UseCases → Repositories → Gateways → Controllers
+```mermaid
+flowchart LR
+    Entities --> Ports --> UseCases --> Repositories --> Gateways --> Controllers
 ```
 
 **Decisiones Clave:**

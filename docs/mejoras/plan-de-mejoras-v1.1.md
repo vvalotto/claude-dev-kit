@@ -49,22 +49,20 @@ fases y principios de diseño derivados del contexto de ejecución por agente di
 
 ## Diagrama de Dependencias
 
-```
-TICKET-069 (artefactos)  ──┬──► TICKET-071 (entorno Fase 0)
-                           ├──► TICKET-072 (contexto Fase 0)
-                           ├──► TICKET-074 (Fase 2)
-                           ├──► TICKET-075 (Fase 3)
-                           ├──► TICKET-076 (gates globales)
-                           └──► TICKET-077 (Fase 9)
-
-TICKET-070 (convención)  ──┬──► TICKET-073 (tracking)
-                           ├──► TICKET-074 (Fase 2)
-                           ├──► TICKET-076 (gates globales)
-                           └──► TICKET-077 (Fase 9)
-
-TICKET-076 (gates)       ──► TICKET-078 (recuperación)
-
-TICKET-079 (PRIN-001)    — independiente, sin dependencias
+```mermaid
+flowchart LR
+    T069["TICKET-069<br/>(artefactos)"] --> T071["TICKET-071<br/>(entorno Fase 0)"]
+    T069 --> T072["TICKET-072<br/>(contexto Fase 0)"]
+    T069 --> T074["TICKET-074<br/>(Fase 2)"]
+    T069 --> T075["TICKET-075<br/>(Fase 3)"]
+    T069 --> T076["TICKET-076<br/>(gates globales)"]
+    T069 --> T077["TICKET-077<br/>(Fase 9)"]
+    T070["TICKET-070<br/>(convención)"] --> T073["TICKET-073<br/>(tracking)"]
+    T070 --> T074
+    T070 --> T076
+    T070 --> T077
+    T076 --> T078["TICKET-078<br/>(recuperación)"]
+    T079["TICKET-079<br/>(PRIN-001)<br/>independiente, sin dependencias"]
 ```
 
 **Orden de ejecución recomendado:**

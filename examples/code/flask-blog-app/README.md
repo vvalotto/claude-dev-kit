@@ -56,8 +56,9 @@ flask-blog-app/
 
 **Application Factory + Blueprint (MVC-like)**
 
-```
-Model (Post) → Controller (Routes) → View (Templates)
+```mermaid
+flowchart LR
+    M["Model (Post)"] --> C["Controller (Routes)"] --> V["View (Templates)"]
 ```
 
 - **Model**: `app/models/post.py` - Dataclass con lógica de datos

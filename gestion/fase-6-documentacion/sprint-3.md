@@ -410,16 +410,18 @@ Ninguno.
 
 ## 🔄 Dependencias
 
-```
-TICKET-043 (Análisis)
-    ├── TICKET-044 (Índice)
-    ├── TICKET-045 (Getting Started)
-    ├── TICKET-046 (Instalación)
-    ├── TICKET-047 (Personalización)
-    ├── TICKET-048 (Configuración)
-    ├── TICKET-049 (Skill implement-us)
-    │       └── TICKET-050 (Creación de skills)
-    └── TICKET-051 (README) - Depende de todos
+```mermaid
+flowchart TD
+    T043["TICKET-043<br/>(Análisis)"]
+    T043 --> T044["TICKET-044<br/>(Índice)"]
+    T043 --> T045["TICKET-045<br/>(Getting Started)"]
+    T043 --> T046["TICKET-046<br/>(Instalación)"]
+    T043 --> T047["TICKET-047<br/>(Personalización)"]
+    T043 --> T048["TICKET-048<br/>(Configuración)"]
+    T043 --> T049["TICKET-049<br/>(Skill implement-us)"]
+    T049 --> T050["TICKET-050<br/>(Creación de skills)"]
+    T043 --> T051["TICKET-051 (README)<br/>Depende de todos"]
+    T044 & T045 & T046 & T047 & T048 & T050 -.-> T051
 ```
 
 ---

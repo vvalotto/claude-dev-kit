@@ -48,15 +48,15 @@ como candidata a v1.5.
 
 ## Diagrama de Dependencias
 
-```
-TICKET-090 (yaml→json) ──────────────► TICKET-092 (docs uv)
-TICKET-091 (stdin TTY)  ──── independiente
-
-TICKET-093 (load())  ──► TICKET-094 (tracker_cli) ──► TICKET-095 (glob fix)
-                                                    └──► TICKET-096 (multi-tracker)
-                                                    └──► TICKET-099 (phase files Bash)
-
-TICKET-097 (gate Fase 7) ──► TICKET-098 (gate Fase 9)
+```mermaid
+flowchart LR
+    T090["TICKET-090<br/>(yaml→json)"] --> T092["TICKET-092<br/>(docs uv)"]
+    T091["TICKET-091<br/>(stdin TTY)<br/>independiente"]
+    T093["TICKET-093<br/>(load())"] --> T094["TICKET-094<br/>(tracker_cli)"]
+    T094 --> T095["TICKET-095<br/>(glob fix)"]
+    T094 --> T096["TICKET-096<br/>(multi-tracker)"]
+    T094 --> T099["TICKET-099<br/>(phase files Bash)"]
+    T097["TICKET-097<br/>(gate Fase 7)"] --> T098["TICKET-098<br/>(gate Fase 9)"]
 ```
 
 **Ejecución paralela posible:** Bloque installer (090–092) en paralelo con bloque tracking (093–099),

@@ -14,12 +14,9 @@
 
 **Patrón Principal**: Application Factory + Blueprint (MVC-like)
 
-```
-Model (models/post.py)
-  ↓
-Controller (routes/blog.py)
-  ↓
-View (templates/*.html)
+```mermaid
+flowchart TD
+    M["Model (models/post.py)"] --> C["Controller (routes/blog.py)"] --> V["View (templates/*.html)"]
 ```
 
 ### 2.2 Estructura de Directorios

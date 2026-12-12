@@ -62,26 +62,14 @@ csvtool/
 
 ## Flujo de Datos
 
-```
-CLI Input (argv)
-     │
-     ▼
-cli.py::create_parser()    ← Argparse solo
-     │
-     ▼
-cli.py::run()              ← Dispatch por subcomando
-     │
-     ▼
-commands/*.py              ← Lógica de negocio
-     │
-     ▼
-utils/validators.py        ← Validaciones (raises excepciones)
-     │
-     ▼
-models/csv_data.py         ← Modelo de datos
-     │
-     ▼
-Output (stdout/file)
+```mermaid
+flowchart TD
+    A["CLI Input (argv)"] --> B["cli.py::create_parser()<br/><i>Argparse solo</i>"]
+    B --> C["cli.py::run()<br/><i>Dispatch por subcomando</i>"]
+    C --> D["commands/*.py<br/><i>Lógica de negocio</i>"]
+    D --> E["utils/validators.py<br/><i>Validaciones (raises excepciones)</i>"]
+    E --> F["models/csv_data.py<br/><i>Modelo de datos</i>"]
+    F --> G["Output (stdout/file)"]
 ```
 
 ## Manejo de Errores

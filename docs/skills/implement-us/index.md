@@ -270,17 +270,20 @@ Skill hermano (no vive dentro de `implement-us/`): `.claude/skills/adapt-project
 
 El archivo `docs/plans/{US_ID}-context.md` es la única fuente de verdad compartida entre fases. Se genera en Fase 0 y todas las fases siguientes lo leen como punto de partida. Evita dependencias de la memoria de conversación.
 
-```
-Fase 0 → genera context.md
-Fase 1 → lee context.md → genera .feature
-Fase 2 → lee context.md → genera plan.md
-Fase 3 → lee plan.md    → genera src/
-Fase 4 → lee plan.md    → genera tests/unit/
-Fase 5 → lee plan.md    → genera tests/integration/
-Fase 6 → lee context.md → ejecuta pytest features/
-Fase 7 → lee context.md → ejecuta quality tools → genera quality.json
-Fase 8 → lee plan.md    → documenta src/
-Fase 9 → lee plan.md + quality.json → genera report.md
+```mermaid
+flowchart LR
+    F0["Fase 0"] --> CTX[/"context.md"/]
+    CTX --> F1["Fase 1"] --> FEAT[/".feature"/]
+    CTX --> F2["Fase 2"] --> PLAN[/"plan.md"/]
+    PLAN --> F3["Fase 3"] --> SRC[/"src/"/]
+    PLAN --> F4["Fase 4"] --> UNIT[/"tests/unit/"/]
+    PLAN --> F5["Fase 5"] --> INT[/"tests/integration/"/]
+    CTX --> F6["Fase 6"] -.->|"ejecuta pytest"| FEATS[/"features/"/]
+    CTX --> F7["Fase 7"] -->|"ejecuta quality tools"| QJ[/"quality.json"/]
+    PLAN --> F8["Fase 8"] -.->|"documenta"| SRC
+    PLAN --> F9["Fase 9"]
+    QJ --> F9
+    F9 --> REP[/"report.md"/]
 ```
 
 ### Convenciones de ejecución

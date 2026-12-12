@@ -161,24 +161,22 @@ def create_app():
 
 ### Flujo de una Request
 
-```
-HTTP Request (POST /contacts)
-    ↓
-routes/contacts.py (Blueprint endpoint)
-    ↓
-Validación de request.get_json()
-    ↓
-models/contact.py (ContactCreate con validación)
-    ↓
-services/contact_service.py (lógica de negocio)
-    ↓
-database.py (almacenamiento)
-    ↓
-services/contact_service.py (retorna Contact)
-    ↓
-routes/contacts.py (serializa a JSON)
-    ↓
-HTTP Response (201 Created + JSON)
+```mermaid
+sequenceDiagram
+    participant C as Cliente
+    participant R as routes/contacts.py<br/>(Blueprint endpoint)
+    participant M as models/contact.py
+    participant S as services/contact_service.py
+    participant D as database.py
+    C->>R: HTTP Request (POST /contacts)
+    R->>R: Validación de request.get_json()
+    R->>M: ContactCreate (con validación)
+    R->>S: Lógica de negocio
+    S->>D: Almacenamiento
+    D-->>S: OK
+    S-->>R: Retorna Contact
+    R->>R: Serializa a JSON
+    R-->>C: HTTP Response (201 Created + JSON)
 ```
 
 ## Consecuencias
