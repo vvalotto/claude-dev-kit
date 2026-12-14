@@ -15,14 +15,24 @@ Uso:
     # Modo verbose
     python validate-setup.py --verbose
 
+    # Preflight de /implement-us: herramientas del pipeline (Fase 0)
+    python validate-setup.py --tools [--bdd]
+
+    # Validar el archivo de contexto de una US (Fase 0)
+    python validate-setup.py --context US-001
+
 Autor: Victor Valotto
-Versión: 1.0.0
+Versión: 1.1.0
 """
 
 import sys
 import json
 import os
+import re
+import shutil
 import argparse
+import importlib.metadata
+import importlib.util
 from pathlib import Path
 from typing import List, Tuple, Dict, Any
 from dataclasses import dataclass, field
@@ -459,6 +469,276 @@ class SetupValidator:
 
 
 # =============================================================================
+# MODOS --tools Y --context (preflight del skill /implement-us, Fase 0)
+# =============================================================================
+
+# Herramientas que necesitan las Fases 4 a 7 en cualquier perfil:
+# (nombre, módulo importable, paquete pip)
+CORE_TOOLS = [
+    ("pytest", "pytest", "pytest"),
+    ("pytest-cov", "pytest_cov", "pytest-cov"),
+    ("pylint", "pylint", "pylint"),
+    ("radon", "radon", "radon"),
+]
+
+# Claves obligatorias del encabezado YAML de docs/plans/{US_ID}-context.md
+CONTEXT_REQUIRED_KEYS = {
+    "us_id": str,
+    "us_title": str,
+    "us_points": int,
+    "us_priority": str,
+    "us_file": str,
+    "hu_source": str,
+    "hu_type": str,
+    "bdd": bool,
+    "phases": list,
+    "profile": str,
+    "architecture_pattern": str,
+    "architecture_doc": str,
+    "architecture_match": (bool, str),
+    "project_context": bool,
+    "codeguard": bool,
+    "thresholds": str,
+}
+
+PROFILES_DIR = Path(".claude") / "skills" / "implement-us" / "customizations"
+
+
+def _line(level: str, name: str, detail: str = "") -> None:
+    """Imprimir una línea de resultado: OK, FALTA (error) o AVISO."""
+    icon, color = {
+        "ok": ("✅", Colors.GREEN),
+        "error": ("❌", Colors.RED),
+        "warn": ("⚠️ ", Colors.YELLOW),
+        "info": ("ℹ️ ", Colors.CYAN),
+    }[level]
+    suffix = f" — {detail}" if detail else ""
+    print(f"{color}{icon} {name}{Colors.NC}{suffix}")
+
+
+def _dist_installed(dist_name: str) -> bool:
+    """True si el paquete pip está instalado en el intérprete actual."""
+    try:
+        importlib.metadata.version(dist_name)
+        return True
+    except importlib.metadata.PackageNotFoundError:
+        return False
+
+
+def _requirement_name(requirement: str) -> str:
+    """Extraer el nombre del paquete de 'pytest-qt>=4.2.0  # comentario'."""
+    match = re.match(r"[A-Za-z0-9_.\-]+", requirement.strip())
+    return match.group(0) if match else ""
+
+
+def _read_profile_name(target: Path, override: str = None) -> str:
+    """Perfil activo: argumento explícito o clave 'profile' de .claude/config.json."""
+    if override:
+        return override
+    config_path = target / ".claude" / "config.json"
+    if config_path.exists():
+        try:
+            return json.loads(config_path.read_text(encoding="utf-8")).get("profile", "")
+        except json.JSONDecodeError:
+            return ""
+    return ""
+
+
+def _profile_test_plugins(profile_path: Path) -> List[str]:
+    """Plugins de pytest que el perfil declara como requeridos (pytest-bdd se trata aparte)."""
+    try:
+        data = json.loads(profile_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    plugins = []
+    core = {"pytest", "pytest-cov", "pytest-bdd"}
+    for requirement in data.get("dependencies", {}).get("required", []):
+        name = _requirement_name(requirement)
+        if not name.lower().startswith("pytest") or name.lower() in core:
+            continue
+        if name not in plugins:
+            plugins.append(name)
+    return plugins
+
+
+def run_tools_check(target: Path, include_bdd: bool = False, profile: str = None) -> int:
+    """
+    Verificar que las herramientas del pipeline /implement-us están disponibles.
+
+    Returns:
+        0 si no hay errores, 1 si falta alguna herramienta requerida.
+    """
+    errors = 0
+    print(f"\n{Colors.BOLD}Herramientas de /implement-us{Colors.NC}\n")
+
+    # Intérprete: el chequeo es válido solo para este Python
+    in_venv = sys.prefix != sys.base_prefix or bool(os.environ.get("VIRTUAL_ENV"))
+    _line("ok" if in_venv else "warn", f"Intérprete: {sys.executable}",
+          "entorno virtual" if in_venv else "no es un entorno virtual; verificá que sea el del proyecto")
+
+    # Herramientas núcleo
+    for display, module, package in CORE_TOOLS:
+        if importlib.util.find_spec(module):
+            _line("ok", display)
+        else:
+            _line("error", display, f"pip install {package}")
+            errors += 1
+
+    if include_bdd:
+        if importlib.util.find_spec("pytest_bdd"):
+            _line("ok", "pytest-bdd")
+        else:
+            _line("error", "pytest-bdd", "pip install pytest-bdd")
+            errors += 1
+
+    # Plugins de test del perfil activo
+    profile_name = _read_profile_name(target, profile)
+    if not profile_name:
+        _line("warn", "Perfil activo", "no se encontró (.claude/config.json sin clave 'profile')")
+    else:
+        profile_path = target / PROFILES_DIR / f"{profile_name}.json"
+        if not profile_path.exists():
+            _line("error", f"Perfil '{profile_name}'", f"no existe {profile_path}")
+            errors += 1
+        else:
+            plugins = _profile_test_plugins(profile_path)
+            for plugin in plugins:
+                if _dist_installed(plugin):
+                    _line("ok", plugin, f"requerido por el perfil {profile_name}")
+                else:
+                    _line("error", plugin, f"pip install {plugin}  (requerido por el perfil {profile_name})")
+                    errors += 1
+            if not plugins:
+                _line("info", f"Perfil {profile_name}", "no declara plugins de test adicionales")
+
+    # CodeGuard: se detecta, no lo impone el perfil
+    pyproject = target / "pyproject.toml"
+    configured = pyproject.exists() and "[tool.codeguard]" in pyproject.read_text(encoding="utf-8")
+    installed = shutil.which("codeguard") is not None
+    if configured and not installed:
+        _line("error", "codeguard", "el proyecto lo configura ([tool.codeguard]) pero no está instalado")
+        errors += 1
+    elif installed:
+        _line("ok", "codeguard")
+        if sys.version_info < (3, 11):
+            _line("warn", "codeguard", "requiere Python 3.11 o superior")
+    print(f"CODEGUARD: {'detectado' if (configured or installed) else 'no detectado'}")
+
+    # Herramientas de apoyo (no bloquean)
+    if shutil.which("git"):
+        _line("ok", "git")
+    else:
+        _line("warn", "git", "no se encontró; la Fase 7 lo usa para acotar el análisis a los archivos de la US")
+    if shutil.which("jq"):
+        _line("ok", "jq")
+    else:
+        _line("warn", "jq", "no se encontró; algunas fases lo usan para leer JSON")
+
+    print()
+    if errors:
+        print(f"{Colors.RED}{errors} herramienta(s) requerida(s) faltan.{Colors.NC}")
+        return 1
+    print(f"{Colors.GREEN}Entorno listo.{Colors.NC}")
+    return 0
+
+
+def _parse_scalar(raw: str):
+    """Interpretar un valor escalar simple de YAML (str, bool, int, lista)."""
+    raw = raw.strip()
+    if raw.startswith('"'):
+        end = raw.find('"', 1)
+        return raw[1:end] if end != -1 else raw[1:]
+    raw = re.split(r"\s+#", raw, maxsplit=1)[0].strip()
+    if raw.startswith("[") and raw.endswith("]"):
+        items = [i.strip().strip('"') for i in raw[1:-1].split(",") if i.strip()]
+        return [int(i) if re.fullmatch(r"-?\d+", i) else i for i in items]
+    if raw in ("true", "false"):
+        return raw == "true"
+    if re.fullmatch(r"-?\d+", raw):
+        return int(raw)
+    return raw
+
+
+def parse_frontmatter(text: str) -> Dict[str, Any]:
+    """Leer el encabezado YAML plano (clave: valor) de un archivo markdown."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        raise ValueError("el archivo no empieza con un encabezado '---'")
+    data: Dict[str, Any] = {}
+    for line in lines[1:]:
+        if line.strip() == "---":
+            return data
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if ":" not in line:
+            raise ValueError(f"línea inválida en el encabezado: {line!r}")
+        key, value = line.split(":", 1)
+        data[key.strip()] = _parse_scalar(value)
+    raise ValueError("el encabezado no se cierra con '---'")
+
+
+def validate_context_data(data: Dict[str, Any], us_id: str, target: Path) -> List[str]:
+    """Devolver la lista de problemas del contexto (vacía si es válido)."""
+    problems = []
+    for key, expected in CONTEXT_REQUIRED_KEYS.items():
+        if key not in data:
+            problems.append(f"falta la clave '{key}'")
+        elif isinstance(data[key], bool) and expected is int:
+            problems.append(f"'{key}' debe ser un número entero")
+        elif not isinstance(data[key], expected):
+            problems.append(f"'{key}' tiene un tipo inválido")
+    if problems:
+        return problems
+
+    if data["us_id"] != us_id:
+        problems.append(f"us_id '{data['us_id']}' no coincide con {us_id}")
+    match = data["architecture_match"]
+    if isinstance(match, str) and match != "unknown":
+        problems.append("architecture_match debe ser true, false o unknown")
+
+    phases = data["phases"]
+    if not all(isinstance(p, int) and 0 <= p <= 9 for p in phases):
+        problems.append("phases debe ser una lista de enteros entre 0 y 9")
+    else:
+        for required in (0, 9):
+            if required not in phases:
+                problems.append(f"phases debe incluir la fase {required}")
+        bdd_phases = {1, 6}
+        if data["bdd"] and not bdd_phases.issubset(phases):
+            problems.append("bdd es true pero phases no incluye las fases 1 y 6")
+        if not data["bdd"] and bdd_phases & set(phases):
+            problems.append("bdd es false pero phases incluye las fases 1 o 6")
+
+    if not (target / PROFILES_DIR / f"{data['profile']}.json").exists():
+        problems.append(f"el perfil '{data['profile']}' no existe en customizations/")
+    if not (target / data["us_file"]).exists():
+        problems.append(f"us_file no existe: {data['us_file']}")
+    return problems
+
+
+def run_context_check(target: Path, us_id: str) -> int:
+    """Validar docs/plans/{us_id}-context.md. Returns 0 si es válido, 1 si no."""
+    path = target / "docs" / "plans" / f"{us_id}-context.md"
+    print(f"\n{Colors.BOLD}Contexto de {us_id}{Colors.NC}\n")
+    if not path.exists():
+        _line("error", str(path), "no existe")
+        return 1
+    try:
+        data = parse_frontmatter(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        _line("error", str(path), str(exc))
+        return 1
+    problems = validate_context_data(data, us_id, target)
+    if problems:
+        for problem in problems:
+            _line("error", problem)
+        print(f"\n{Colors.RED}{len(problems)} problema(s) en {path}.{Colors.NC}")
+        return 1
+    _line("ok", str(path), "contexto válido")
+    return 0
+
+
+# =============================================================================
 # FUNCIÓN PRINCIPAL
 # =============================================================================
 
@@ -507,11 +787,45 @@ Exit codes:
         help='Deshabilitar colores en output'
     )
 
+    parser.add_argument(
+        '--tools',
+        action='store_true',
+        help='Verificar las herramientas del pipeline /implement-us (en vez de la instalación)'
+    )
+
+    parser.add_argument(
+        '--bdd',
+        action='store_true',
+        help='Con --tools: exigir también pytest-bdd'
+    )
+
+    parser.add_argument(
+        '--profile',
+        default=None,
+        help='Con --tools: perfil a usar (default: clave "profile" de .claude/config.json)'
+    )
+
+    parser.add_argument(
+        '--context',
+        metavar='US_ID',
+        default=None,
+        help='Validar docs/plans/<US_ID>-context.md (en vez de la instalación)'
+    )
+
     args = parser.parse_args()
 
     # Deshabilitar colores si se solicita
     if args.no_color:
         Colors.disable()
+
+    # Modos del pipeline /implement-us: reemplazan la validación de instalación
+    if args.tools or args.context:
+        exit_codes = []
+        if args.tools:
+            exit_codes.append(run_tools_check(args.target, args.bdd, args.profile))
+        if args.context:
+            exit_codes.append(run_context_check(args.target, args.context))
+        sys.exit(1 if any(exit_codes) else 0)
 
     try:
         # Crear y ejecutar validador

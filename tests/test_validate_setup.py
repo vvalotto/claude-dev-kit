@@ -1,0 +1,156 @@
+"""
+Tests de scripts/validate-setup.py — modos --tools y --context.
+
+Cubre: parse_frontmatter, validate_context_data, run_context_check,
+_profile_test_plugins y run_tools_check.
+"""
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).parent.parent / "scripts" / "validate-setup.py"
+spec = importlib.util.spec_from_file_location("validate_setup", SCRIPT)
+vs = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(vs)
+
+CONTEXT = """---
+us_id: "US-042"
+us_title: "Alta: de producto"
+us_points: 3
+us_priority: "Alta"
+us_file: "docs/plans/US-042-us.md"
+hu_source: "Jira PROJ-123"
+hu_type: "nueva funcionalidad"
+bdd: true
+phases: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+profile: "generic-python"
+architecture_pattern: "generic"
+architecture_doc: "none"
+architecture_match: unknown
+project_context: false
+codeguard: false   # comentario
+thresholds: "pyproject.toml"
+---
+# Contexto
+"""
+
+
+@pytest.fixture
+def project(tmp_path):
+    """Proyecto mínimo con perfil, config y archivo de HU."""
+    profiles = tmp_path / ".claude" / "skills" / "implement-us" / "customizations"
+    profiles.mkdir(parents=True)
+    (profiles / "generic-python.json").write_text(json.dumps({
+        "dependencies": {"required": [
+            "pytest>=7.0.0", "pytest-cov>=4.0.0", "pytest-qt>=4.2.0  # UI", "pytest-bdd>=6.0.0", "PyQt6>=6.4.0"]}
+    }))
+    (tmp_path / ".claude" / "config.json").write_text(json.dumps({"profile": "generic-python"}))
+    plans = tmp_path / "docs" / "plans"
+    plans.mkdir(parents=True)
+    (plans / "US-042-us.md").write_text("# US")
+    (plans / "US-042-context.md").write_text(CONTEXT)
+    return tmp_path
+
+
+class TestParseFrontmatter:
+    def test_tipos_y_comentarios(self):
+        data = vs.parse_frontmatter(CONTEXT)
+        assert data["us_points"] == 3
+        assert data["bdd"] is True
+        assert data["phases"] == list(range(10))
+        assert data["codeguard"] is False
+        assert data["architecture_match"] == "unknown"
+
+    def test_titulo_con_dos_puntos(self):
+        assert vs.parse_frontmatter(CONTEXT)["us_title"] == "Alta: de producto"
+
+    def test_sin_encabezado(self):
+        with pytest.raises(ValueError):
+            vs.parse_frontmatter("# solo texto")
+
+    def test_encabezado_sin_cerrar(self):
+        with pytest.raises(ValueError):
+            vs.parse_frontmatter('---\nus_id: "US-1"\n')
+
+
+class TestContextCheck:
+    def test_contexto_valido(self, project):
+        assert vs.run_context_check(project, "US-042") == 0
+
+    def test_archivo_inexistente(self, project):
+        assert vs.run_context_check(project, "US-999") == 1
+
+    def test_falta_clave(self, project):
+        path = project / "docs" / "plans" / "US-042-context.md"
+        path.write_text(CONTEXT.replace('hu_source: "Jira PROJ-123"\n', ""))
+        assert vs.run_context_check(project, "US-042") == 1
+
+    def test_bdd_false_con_fases_de_bdd(self, project):
+        data = vs.parse_frontmatter(CONTEXT)
+        data["bdd"] = False
+        problems = vs.validate_context_data(data, "US-042", project)
+        assert any("bdd es false" in p for p in problems)
+
+    def test_bdd_true_sin_fases_de_bdd(self, project):
+        data = vs.parse_frontmatter(CONTEXT)
+        data["phases"] = [0, 2, 3, 4, 5, 7, 8, 9]
+        problems = vs.validate_context_data(data, "US-042", project)
+        assert any("bdd es true" in p for p in problems)
+
+    def test_perfil_inexistente(self, project):
+        data = vs.parse_frontmatter(CONTEXT)
+        data["profile"] = "no-existe"
+        problems = vs.validate_context_data(data, "US-042", project)
+        assert any("no existe en customizations" in p for p in problems)
+
+    def test_us_id_distinto(self, project):
+        problems = vs.validate_context_data(vs.parse_frontmatter(CONTEXT), "US-001", project)
+        assert any("no coincide" in p for p in problems)
+
+    def test_puntos_booleano_no_es_entero(self, project):
+        data = vs.parse_frontmatter(CONTEXT)
+        data["us_points"] = True
+        assert any("entero" in p for p in vs.validate_context_data(data, "US-042", project))
+
+
+class TestToolsCheck:
+    def test_plugins_del_perfil_excluyen_nucleo_y_bdd(self, project):
+        profile = project / ".claude/skills/implement-us/customizations/generic-python.json"
+        assert vs._profile_test_plugins(profile) == ["pytest-qt"]
+
+    def test_falta_herramienta_devuelve_error(self, project, monkeypatch):
+        monkeypatch.setattr(vs.importlib.util, "find_spec", lambda name: None)
+        assert vs.run_tools_check(project) == 1
+
+    def test_todo_instalado(self, project, monkeypatch):
+        monkeypatch.setattr(vs.importlib.util, "find_spec", lambda name: object())
+        monkeypatch.setattr(vs, "_dist_installed", lambda name: True)
+        assert vs.run_tools_check(project, include_bdd=True) == 0
+
+    def test_plugin_del_perfil_faltante(self, project, monkeypatch):
+        monkeypatch.setattr(vs.importlib.util, "find_spec", lambda name: object())
+        monkeypatch.setattr(vs, "_dist_installed", lambda name: False)
+        assert vs.run_tools_check(project) == 1
+
+    def test_bdd_solo_si_se_pide(self, project, monkeypatch):
+        monkeypatch.setattr(vs, "_dist_installed", lambda name: True)
+        monkeypatch.setattr(vs.importlib.util, "find_spec",
+                            lambda name: None if name == "pytest_bdd" else object())
+        assert vs.run_tools_check(project, include_bdd=False) == 0
+        assert vs.run_tools_check(project, include_bdd=True) == 1
+
+    def test_codeguard_configurado_pero_no_instalado(self, project, monkeypatch):
+        monkeypatch.setattr(vs.importlib.util, "find_spec", lambda name: object())
+        monkeypatch.setattr(vs, "_dist_installed", lambda name: True)
+        monkeypatch.setattr(vs.shutil, "which", lambda name: None)
+        (project / "pyproject.toml").write_text("[tool.codeguard]\nmin_pylint_score = 8.0\n")
+        assert vs.run_tools_check(project) == 1
+
+    def test_deteccion_de_codeguard_se_informa(self, project, monkeypatch, capsys):
+        monkeypatch.setattr(vs.importlib.util, "find_spec", lambda name: object())
+        monkeypatch.setattr(vs, "_dist_installed", lambda name: True)
+        monkeypatch.setattr(vs.shutil, "which", lambda name: "/usr/bin/" + name)
+        vs.run_tools_check(project)
+        assert "CODEGUARD: detectado" in capsys.readouterr().out
