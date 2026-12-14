@@ -159,6 +159,42 @@ class TestCopyFrameworkFiles:
         installer.copy_framework_files(target, dry_run=False)
         assert (target / "tracking").exists()
 
+    def test_copy_single_file_rule(self, installer, tmp_path, monkeypatch):
+        """Una regla cuya fuente es un archivo lo copia y crea el directorio destino."""
+        fake_source = tmp_path / "kit"
+        (fake_source / "scripts").mkdir(parents=True)
+        (fake_source / "scripts" / "validate-setup.py").write_text("print('ok')")
+        monkeypatch.setattr(installer, "kit_root", fake_source)
+        fake_rules = [{"source": "scripts/validate-setup.py",
+                       "target": "{target_dir}/scripts/validate-setup.py",
+                       "description": "Validador"}]
+        monkeypatch.setitem(installer.config["installation"], "copy_rules", fake_rules)
+        target = tmp_path / ".claude"
+        installer.copy_framework_files(target, dry_run=False)
+        assert (target / "scripts" / "validate-setup.py").read_text() == "print('ok')"
+
+    def test_copy_single_file_rule_reinstall(self, installer, tmp_path, monkeypatch):
+        """Reinstalar sobre un archivo ya copiado lo reemplaza sin error."""
+        fake_source = tmp_path / "kit"
+        (fake_source / "scripts").mkdir(parents=True)
+        source_file = fake_source / "scripts" / "validate-setup.py"
+        source_file.write_text("v1")
+        monkeypatch.setattr(installer, "kit_root", fake_source)
+        fake_rules = [{"source": "scripts/validate-setup.py",
+                       "target": "{target_dir}/scripts/validate-setup.py",
+                       "description": "Validador"}]
+        monkeypatch.setitem(installer.config["installation"], "copy_rules", fake_rules)
+        target = tmp_path / ".claude"
+        installer.copy_framework_files(target, dry_run=False)
+        source_file.write_text("v2")
+        installer.copy_framework_files(target, dry_run=False)
+        assert (target / "scripts" / "validate-setup.py").read_text() == "v2"
+
+    def test_config_real_incluye_validador(self, installer):
+        """La config real del instalador copia validate-setup.py al proyecto."""
+        sources = [r["source"] for r in installer.config["installation"]["copy_rules"]]
+        assert "scripts/validate-setup.py" in sources
+
     def test_copy_missing_source_no_error(self, installer, tmp_path, monkeypatch):
         """Si una fuente no existe, continúa sin lanzar excepción."""
         fake_rules = [{"source": "nonexistent_dir", "target": "{target_dir}/x", "description": "test"}]

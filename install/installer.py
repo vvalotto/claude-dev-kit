@@ -247,8 +247,10 @@ class ClaudeDevKitInstaller:
             self.logger.info(f"  {source} → {target}")
 
             if not dry_run:
-                if target.exists():
+                if target.is_dir():
                     shutil.rmtree(target)
+                elif target.exists():
+                    target.unlink()
 
                 if source.is_dir():
                     shutil.copytree(source, target)
