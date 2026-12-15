@@ -187,7 +187,6 @@
 
   "bdd_config": {
     "runner": "pytest-bdd",
-    "language_note": "NO usar # language: es — pytest-bdd 8.x requiere English keywords (Given/When/Then)",
-    "tag_prefix": "@US-"
+    "language_note": "Keywords en inglés (Given/When/Then), texto en español, sin # language: es ni tags @US-"
   }
 }

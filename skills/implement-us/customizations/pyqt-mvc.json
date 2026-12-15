@@ -246,11 +246,10 @@
     "runner": "pytest-bdd",
     "feature_template": "templates/bdd/pyqt-scenario.feature",
     "steps_template": "templates/bdd/pyqt-steps.py",
-    "tag_prefix": "@US-",
     "step_patterns": {
-      "given_ui": "Dado que la aplicación PyQt está iniciada",
-      "when_click": "Cuando el usuario hace click en {widget}",
-      "then_display": "Entonces se muestra {value} en {widget}"
+      "given_ui": "Given que la aplicación PyQt está iniciada",
+      "when_click": "When el usuario hace click en {widget}",
+      "then_display": "Then se muestra {value} en {widget}"
     }
   },
 

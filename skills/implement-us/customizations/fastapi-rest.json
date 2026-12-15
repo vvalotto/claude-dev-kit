@@ -279,12 +279,11 @@
     "runner": "pytest-bdd",
     "feature_template": "templates/bdd/api-scenario.feature",
     "steps_template": "templates/bdd/api-steps.py",
-    "tag_prefix": "@US-",
     "step_patterns": {
-      "given_api": "Dado que la API está disponible",
-      "when_request": "Cuando se envía una petición {method} a {endpoint}",
-      "then_response": "Entonces la respuesta tiene código de estado {status}",
-      "then_json": "Y el JSON de respuesta contiene {field} con valor {value}"
+      "given_api": "Given que la API está disponible",
+      "when_request": "When se envía una petición {method} a {endpoint}",
+      "then_response": "Then la respuesta tiene código de estado {status}",
+      "then_json": "And el JSON de respuesta contiene {field} con valor {value}"
     }
   },
 

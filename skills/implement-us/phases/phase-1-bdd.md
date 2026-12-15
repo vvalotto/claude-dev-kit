@@ -36,7 +36,7 @@ python .claude/tracking/tracker_cli.py start-phase 1 "Generación de Escenarios 
 ## Paso 3 — Leer criterios y configuración BDD
 
 1. Leé el archivo indicado en `us_file` de `docs/plans/{US_ID}-context.md`. Numerá los criterios de aceptación en el orden en que aparecen: `AC1`, `AC2`, … `ACn`.
-2. Leé `bdd_config` del perfil activo (`.claude/skills/implement-us/customizations/{profile}.json`). Si el perfil no lo define, usá el `bdd_config` de `.claude/skills/implement-us/config.json`.
+2. Leé `bdd_config` del perfil activo (`.claude/skills/implement-us/customizations/{profile}.json`). Toda clave que el perfil no defina (por ejemplo `feature_template`) se toma del `bdd_config` de `.claude/skills/implement-us/config.json`.
 3. Leé el template indicado en `bdd_config.feature_template` (ruta relativa a `.claude/`). Usalo como **referencia estructural**: no lo copies literal, completalo con los escenarios de la HU.
 
 ---
