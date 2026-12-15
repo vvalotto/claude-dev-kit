@@ -277,8 +277,7 @@
     "runner": "pytest-bdd",
     "feature_template": "templates/bdd/scenario.feature",
     "steps_template": "templates/bdd/steps.py",
-    "tag_prefix": "@US-",
-    "language": "es"
+    "language": "keywords en inglés (Given/When/Then), texto en español, sin `# language:`"
   },
 
   "_comment_documentation": "Configuración de documentación generada",

@@ -1,5 +1,13 @@
 # Template: Escenario BDD (Gherkin)
-# Este template se usa para generar archivos .feature basados en historias de usuario
+# Referencia estructural para generar archivos .feature (ver phases/phase-1-bdd.md).
+#
+# Convenciones:
+# - Keywords en inglés (Feature, Scenario, Given, When, Then, And) y texto en español.
+# - NO usar `# language:` ni keywords en español: con pytest-bdd el escenario
+#   pasaría en verde sin ejecutar ningún paso.
+# - Sin tags (@US-...): pytest-bdd los convierte en marks.
+# - Cada escenario se nombra "ACn — comportamiento", donde ACn es el criterio
+#   de aceptación de la HU que verifica.
 #
 # Variables disponibles:
 # - {FEATURE_TITLE}: Título de la feature
@@ -21,14 +29,14 @@ Feature: {FEATURE_TITLE} ({US_ID})
   Background:
 {BACKGROUND_SETUP}
 
-  Scenario: {SCENARIO_1_NAME}
+  Scenario: AC1 — {SCENARIO_1_NAME}
     Given {PRECONDITION_1}
     And {PRECONDITION_2}
     When {ACTION}
     Then {EXPECTED_RESULT_1}
     And {EXPECTED_RESULT_2}
 
-  Scenario: {SCENARIO_2_NAME}
+  Scenario: AC2 — {SCENARIO_2_NAME}
     Given {PRECONDITION}
     When {ACTION}
     Then {EXPECTED_RESULT}
@@ -36,7 +44,7 @@ Feature: {FEATURE_TITLE} ({US_ID})
   # Agregar más escenarios según criterios de aceptación
 
 # Notas de implementación:
-# - Un escenario por cada criterio de aceptación principal
+# - Al menos un escenario por cada criterio de aceptación (más uno por cada error/límite)
 # - Given: Estado inicial/precondiciones
 # - When: Acción del usuario o evento del sistema
 # - Then: Resultado observable esperado
