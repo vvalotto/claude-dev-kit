@@ -93,15 +93,15 @@ ls tests/features/{US_ID}-*.feature 2>/dev/null
 ## Paso 6 🔴 — Validar el archivo
 
 ```bash
-python .claude/scripts/validate-setup.py --feature {US_ID}
+python .claude/scripts/validate-setup.py --feature {US_ID} --criteria {M}
 ```
 
-Comprueba que:
+`{M}` es la cantidad de criterios `AC` numerados en el Paso 3. El script comprueba que:
 
 - existe exactamente un `tests/features/{US_ID}-*.feature`;
 - no hay `# language:` ni keywords en español;
-- cada escenario tiene al menos un `Given`, un `When` y un `Then`;
-- cada criterio `ACn` de la HU tiene al menos un escenario `AC{n} — …`;
+- cada escenario tiene `When` y `Then`, y `Given` (propio o del `Background`);
+- cada criterio `AC1…AC{M}` tiene al menos un escenario `AC{n} — …` y no hay escenarios para criterios inexistentes;
 - no hay tags `@US-…`.
 
 Si falla, corregí el archivo y volvé a ejecutarlo. No avances al Paso 7 hasta que pase.

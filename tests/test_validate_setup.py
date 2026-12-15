@@ -1,5 +1,5 @@
 """
-Tests de scripts/validate-setup.py — modos --tools y --context.
+Tests de scripts/validate-setup.py — modos --tools, --context y --feature.
 
 Cubre: parse_frontmatter, validate_context_data, run_context_check,
 _profile_test_plugins y run_tools_check.
@@ -154,3 +154,103 @@ class TestToolsCheck:
         monkeypatch.setattr(vs.shutil, "which", lambda name: "/usr/bin/" + name)
         vs.run_tools_check(project)
         assert "CODEGUARD: detectado" in capsys.readouterr().out
+
+
+GOOD_FEATURE = """Feature: Alta de producto (US-042)
+  Como operador
+  Quiero dar de alta productos
+  Para tenerlos disponibles
+
+  Background:
+    Given que la aplicación está iniciada
+
+  Scenario: AC1 — Alta exitosa
+    When el usuario completa el formulario
+    And confirma
+    Then el producto aparece en el listado
+
+  Scenario: AC2 — Alta con nombre vacío
+    Given que el nombre está vacío
+    When el usuario confirma
+    Then se muestra un error
+"""
+
+
+class TestValidateFeatureText:
+    def test_valido(self):
+        problems, n_sc, n_ac = vs.validate_feature_text(GOOD_FEATURE, criteria=2)
+        assert problems == []
+        assert (n_sc, n_ac) == (2, 2)
+
+    def test_language_y_keywords_en_espanol(self):
+        text = "# language: es\nFeature: X\n  Scenario: AC1 — a\n    Dado que algo\n    Cuando algo\n    Entonces algo\n"
+        problems, _, _ = vs.validate_feature_text(text)
+        joined = "\n".join(problems)
+        assert "# language" in joined
+        assert "Dado" in joined and "Cuando" in joined and "Entonces" in joined
+
+    def test_tags_prohibidos(self):
+        text = "@US-42\n" + GOOD_FEATURE
+        problems, _, _ = vs.validate_feature_text(text, criteria=2)
+        assert any("tags" in p for p in problems)
+
+    def test_nombre_sin_ac(self):
+        text = GOOD_FEATURE.replace("AC1 — Alta exitosa", "Alta exitosa")
+        problems, _, _ = vs.validate_feature_text(text)
+        assert any("ACn" in p for p in problems)
+
+    def test_paso_faltante_sin_given_propio_ok_con_background(self):
+        text = GOOD_FEATURE.replace("    Then el producto aparece en el listado\n", "")
+        problems, _, _ = vs.validate_feature_text(text, criteria=2)
+        assert any("falta Then" in p for p in problems)
+
+    def test_sin_given_y_sin_background(self):
+        text = "Feature: X\n  Scenario: AC1 — a\n    When algo\n    Then algo\n"
+        problems, _, _ = vs.validate_feature_text(text)
+        assert any("falta Given" in p for p in problems)
+
+    def test_and_hereda_el_tipo_anterior(self):
+        text = "Feature: X\n  Scenario: AC1 — a\n    Given a\n    And b\n    When c\n    Then d\n    And e\n"
+        problems, _, _ = vs.validate_feature_text(text, criteria=1)
+        assert problems == []
+
+    def test_criterio_sin_escenario(self):
+        problems, _, _ = vs.validate_feature_text(GOOD_FEATURE, criteria=3)
+        assert any("AC3" in p for p in problems)
+
+    def test_hueco_sin_criteria(self):
+        text = GOOD_FEATURE.replace("AC1 —", "AC3 —")
+        problems, _, _ = vs.validate_feature_text(text)
+        assert any("AC1" in p for p in problems)
+
+    def test_criterio_inexistente(self):
+        problems, _, _ = vs.validate_feature_text(GOOD_FEATURE, criteria=1)
+        assert any("inexistentes" in p and "AC2" in p for p in problems)
+
+    def test_sin_feature_ni_escenarios(self):
+        problems, _, _ = vs.validate_feature_text("")
+        assert len(problems) == 2
+
+
+class TestRunFeatureCheck:
+    def _write(self, project, name, text=GOOD_FEATURE):
+        features = project / "tests" / "features"
+        features.mkdir(parents=True, exist_ok=True)
+        (features / name).write_text(text, encoding="utf-8")
+
+    def test_valido(self, project, capsys):
+        self._write(project, "US-042-alta-de-producto.feature")
+        assert vs.run_feature_check(project, "US-042", 2) == 0
+        assert "2 escenario(s) para 2 criterio(s)" in capsys.readouterr().out
+
+    def test_no_existe(self, project):
+        assert vs.run_feature_check(project, "US-042") == 1
+
+    def test_hay_mas_de_uno(self, project):
+        self._write(project, "US-042-a.feature")
+        self._write(project, "US-042-b.feature")
+        assert vs.run_feature_check(project, "US-042") == 1
+
+    def test_invalido(self, project):
+        self._write(project, "US-042-a.feature", "Feature: X\n")
+        assert vs.run_feature_check(project, "US-042") == 1

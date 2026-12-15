@@ -21,8 +21,11 @@ Uso:
     # Validar el archivo de contexto de una US (Fase 0)
     python validate-setup.py --context US-001
 
+    # Validar el .feature de una US (Fase 1)
+    python validate-setup.py --feature US-001 --criteria 4
+
 Autor: Victor Valotto
-Versión: 1.1.0
+Versión: 1.2.0
 """
 
 import sys
@@ -738,6 +741,123 @@ def run_context_check(target: Path, us_id: str) -> int:
     return 0
 
 
+# --- Validación del archivo .feature (Fase 1) --------------------------------
+
+SPANISH_KEYWORD_RE = re.compile(
+    r"^(Dado|Dada|Dados|Dadas|Cuando|Entonces|Escenario|Caracter[ií]stica|"
+    r"Funcionalidad|Antecedentes|Esquema del escenario|Y|Pero)\b"
+)
+STEP_RE = re.compile(r"^(Given|When|Then|And|But)\b")
+SCENARIO_RE = re.compile(r"^Scenario(?: Outline)?:\s*(.*)$")
+AC_NAME_RE = re.compile(r"^AC(\d+)\s+[—–-]\s+\S")
+
+
+def validate_feature_text(text: str, criteria: int = None) -> Tuple[List[str], int, int]:
+    """Validar el contenido de un .feature.
+
+    Returns (problemas, cantidad_de_escenarios, cantidad_de_criterios_cubiertos).
+    """
+    problems: List[str] = []
+    in_background = False
+    background_has_given = False
+    scenarios: List[Dict[str, Any]] = []
+    current = None
+    has_feature = False
+
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if not line:
+            continue
+        if re.match(r"^#\s*language\s*:", line, re.IGNORECASE):
+            problems.append(f"línea {number}: no usar '# language:' (keywords en inglés, texto en español)")
+            continue
+        if line.startswith("#"):
+            continue
+        if line.startswith("@"):
+            problems.append(f"línea {number}: no usar tags ({line.split()[0]}); pytest-bdd los convierte en marks")
+            continue
+        if SPANISH_KEYWORD_RE.match(line):
+            problems.append(f"línea {number}: keyword en español ('{line.split()[0]}'); usar Feature/Scenario/Given/When/Then/And")
+            continue
+        if line.startswith("Feature:"):
+            has_feature = True
+            continue
+        if line.startswith("Background:"):
+            in_background, current = True, None
+            continue
+        match = SCENARIO_RE.match(line)
+        if match:
+            in_background = False
+            name = match.group(1).strip()
+            current = {"name": name, "line": number, "kinds": set(), "last": None}
+            scenarios.append(current)
+            continue
+        step = STEP_RE.match(line)
+        if step:
+            keyword = step.group(1)
+            if in_background:
+                if keyword == "Given":
+                    background_has_given = True
+                continue
+            if current is None:
+                problems.append(f"línea {number}: paso fuera de un Scenario")
+                continue
+            kind = current["last"] if keyword in ("And", "But") else keyword
+            if kind is None:
+                problems.append(f"línea {number}: '{keyword}' sin un Given/When/Then previo")
+                continue
+            current["last"] = kind
+            current["kinds"].add(kind)
+
+    if not has_feature:
+        problems.append("falta la línea 'Feature:'")
+    if not scenarios:
+        problems.append("no hay ningún 'Scenario:'")
+
+    covered = set()
+    for sc in scenarios:
+        label = f"escenario '{sc['name']}' (línea {sc['line']})"
+        match = AC_NAME_RE.match(sc["name"])
+        if match:
+            covered.add(int(match.group(1)))
+        else:
+            problems.append(f"{label}: el nombre debe ser 'ACn — comportamiento'")
+        required = {"When", "Then"} if background_has_given else {"Given", "When", "Then"}
+        missing = sorted(required - sc["kinds"], key=["Given", "When", "Then"].index)
+        if missing:
+            problems.append(f"{label}: falta {', '.join(missing)}")
+
+    expected = criteria if criteria is not None else (max(covered) if covered else 0)
+    gaps = [n for n in range(1, expected + 1) if n not in covered]
+    if gaps:
+        problems.append("criterios sin escenario: " + ", ".join(f"AC{n}" for n in gaps))
+    if criteria is not None:
+        extra = sorted(n for n in covered if n > criteria)
+        if extra:
+            problems.append(f"escenarios para criterios inexistentes (la HU tiene {criteria}): "
+                            + ", ".join(f"AC{n}" for n in extra))
+    return problems, len(scenarios), len(covered)
+
+
+def run_feature_check(target: Path, us_id: str, criteria: int = None) -> int:
+    """Validar tests/features/{us_id}-*.feature. Returns 0 si es válido, 1 si no."""
+    print(f"\n{Colors.BOLD}Feature de {us_id}{Colors.NC}\n")
+    files = sorted((target / "tests" / "features").glob(f"{us_id}-*.feature"))
+    if len(files) != 1:
+        detail = "no existe" if not files else "hay más de uno: " + ", ".join(f.name for f in files)
+        _line("error", f"tests/features/{us_id}-*.feature", detail)
+        return 1
+    problems, n_scenarios, n_criteria = validate_feature_text(
+        files[0].read_text(encoding="utf-8"), criteria)
+    if problems:
+        for problem in problems:
+            _line("error", problem)
+        print(f"\n{Colors.RED}{len(problems)} problema(s) en {files[0].name}.{Colors.NC}")
+        return 1
+    _line("ok", files[0].name, f"{n_scenarios} escenario(s) para {n_criteria} criterio(s)")
+    return 0
+
+
 # =============================================================================
 # FUNCIÓN PRINCIPAL
 # =============================================================================
@@ -812,6 +932,20 @@ Exit codes:
         help='Validar docs/plans/<US_ID>-context.md (en vez de la instalación)'
     )
 
+    parser.add_argument(
+        '--feature',
+        metavar='US_ID',
+        default=None,
+        help='Validar tests/features/<US_ID>-*.feature (en vez de la instalación)'
+    )
+
+    parser.add_argument(
+        '--criteria',
+        type=int,
+        default=None,
+        help='Con --feature: cantidad de criterios de aceptación de la HU'
+    )
+
     args = parser.parse_args()
 
     # Deshabilitar colores si se solicita
@@ -819,12 +953,14 @@ Exit codes:
         Colors.disable()
 
     # Modos del pipeline /implement-us: reemplazan la validación de instalación
-    if args.tools or args.context:
+    if args.tools or args.context or args.feature:
         exit_codes = []
         if args.tools:
             exit_codes.append(run_tools_check(args.target, args.bdd, args.profile))
         if args.context:
             exit_codes.append(run_context_check(args.target, args.context))
+        if args.feature:
+            exit_codes.append(run_feature_check(args.target, args.feature, args.criteria))
         sys.exit(1 if any(exit_codes) else 0)
 
     try:
