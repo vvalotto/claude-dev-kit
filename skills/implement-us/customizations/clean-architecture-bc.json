@@ -20,11 +20,15 @@
       "available": ["clean-architecture"],
       "layers": {
         "entities": "Entities — reglas de negocio empresariales, sin dependencias externas",
-        "use_cases": "UseCases y Ports — reglas de negocio de la aplicación",
+        "use_cases": "UseCases (con sus DTOs Input/Output) y Ports — reglas de negocio de la aplicación",
         "interface_adapters": "Controllers y Gateways — adaptan datos entre use_cases y frameworks",
-        "frameworks": "Repositories, routers y drivers concretos (FastAPI, SQLAlchemy)"
+        "frameworks": "Repositories, modelos ORM, routers y drivers concretos (FastAPI, SQLAlchemy)"
       },
       "golden_rule": "<bc>/entities/ no importa nada fuera de su propio entities/. La dependencia siempre apunta hacia adentro (Dependency Rule)."
+    },
+    "bc": {
+      "description": "Nombre del Bounded Context ({bc} en las rutas)",
+      "source": "Se toma de la HU o del architecture_doc. Si no figura en ninguno, la Fase 2 lo pregunta al usuario antes de armar el plan."
     },
     "component_type": {
       "default": "Entity",
@@ -33,9 +37,12 @@
         "Entity",
         "Port",
         "UseCase",
+        "OrmModel",
         "Repository",
         "Gateway",
-        "Controller"
+        "Controller",
+        "ApiRouter",
+        "Bootstrap"
       ]
     },
     "component_path": {
@@ -45,9 +52,12 @@
         "Entity":     "src/{bc}/entities/",
         "Port":       "src/{bc}/use_cases/ports/",
         "UseCase":    "src/{bc}/use_cases/",
+        "OrmModel":   "src/{bc}/frameworks/models/",
         "Repository": "src/{bc}/frameworks/repositories/",
         "Gateway":    "src/{bc}/interface_adapters/gateways/",
-        "Controller": "src/{bc}/interface_adapters/controllers/"
+        "Controller": "src/{bc}/interface_adapters/controllers/",
+        "ApiRouter":  "src/{bc}/frameworks/api/",
+        "Bootstrap":  "src/"
       }
     },
     "test_framework": {
@@ -68,18 +78,34 @@
         "Entities",
         "Ports",
         "UseCases",
+        "OrmModels",
         "Repositories",
         "Gateways",
-        "Controllers"
+        "Controllers",
+        "ApiRouter",
+        "Bootstrap"
       ],
-      "_comment_order": "El orden es obligatorio: cada elemento depende del anterior (Dependency Rule — de adentro hacia afuera).",
+      "_comment_order": "El orden es obligatorio: cada elemento depende del anterior (Dependency Rule — de adentro hacia afuera). Incluir solo los que la US necesita, respetando el orden. OrmModels solo si el BC persiste con ORM.",
+      "order_to_files": {
+        "Entities": "entity",
+        "Ports": "port",
+        "UseCases": "use_case",
+        "OrmModels": "orm_model",
+        "Repositories": "repository_impl",
+        "Gateways": "gateway",
+        "Controllers": "controller",
+        "ApiRouter": "api_router",
+        "Bootstrap": "bootstrap"
+      },
       "files": {
         "entity": {
           "path": "src/{bc}/entities/{nombre}.py",
           "responsibilities": [
             "Encapsula reglas de negocio empresariales del BC",
             "Sin dependencias de use_cases/, interface_adapters/ ni frameworks/",
-            "Puede ser dataclass o clase plana con invariantes propias"
+            "Puede ser dataclass o clase plana con invariantes propias",
+            "Los value objects también viven en entities/",
+            "Las excepciones de dominio se definen en src/{bc}/entities/exceptions.py"
           ]
         },
         "port": {
@@ -94,8 +120,16 @@
           "path": "src/{bc}/use_cases/{nombre}_use_case.py",
           "responsibilities": [
             "Orquesta entities a través de los Ports para cumplir una regla de negocio de la aplicación",
-            "Recibe input DTO, retorna output DTO — sin depender de frameworks",
+            "Recibe {Nombre}Input, retorna {Nombre}Output (dataclasses inmutables definidas en el mismo archivo) — sin depender de frameworks",
             "Sin lógica de presentación ni de persistencia"
+          ]
+        },
+        "orm_model": {
+          "path": "src/{bc}/frameworks/models/{nombre}_model.py",
+          "responsibilities": [
+            "Modelo de tabla del framework de persistencia (SQLAlchemy por defecto)",
+            "Opcional: solo si el BC persiste con ORM",
+            "Nunca sale de frameworks/: el repositorio lo traduce a entities"
           ]
         },
         "repository_impl": {
@@ -129,34 +163,40 @@
             "Traduce excepciones de dominio a códigos de estado HTTP",
             "Capa más externa — conoce todo, es conocida por nada"
           ]
+        },
+        "bootstrap": {
+          "path": "src/bootstrap.py",
+          "responsibilities": [
+            "Único lugar que une capas: elige el repositorio y el gateway concretos de cada use case",
+            "Se modifica (no se crea de cero) para registrar el BC de la US",
+            "Sin lógica de negocio"
+          ]
         }
       },
       "test_files": {
         "test_entity":   "tests/unit/{bc}/test_{nombre}.py",
         "test_use_case": "tests/unit/{bc}/test_{nombre}_use_case.py",
         "test_gateway":  "tests/unit/{bc}/test_{nombre}_gateway.py",
+        "test_controller": "tests/unit/{bc}/test_{nombre}_controller.py",
+        "test_repository": "tests/integration/{bc}/test_{nombre}_repository.py",
+        "test_api_router": "tests/integration/{bc}/test_{nombre}_router.py",
         "test_integration": "tests/integration/{bc}/test_{nombre}.py"
       }
     }
   },
 
+  "_comment_quality_gates": "Valores SUGERIDOS: el umbral vigente vive en pyproject.toml del proyecto (se confirma en Fase 0). CodeGuard no depende del perfil: se detecta en el entorno.",
+
   "quality_gates": {
-    "codeguard": {
-      "enabled": true,
-      "tool": "codeguard",
-      "command": "codeguard {PATHS} --format json",
-      "notes": "CodeGuard orquesta pylint + radon + designreviewer. Usar codeguard, nunca radon directamente. {PATHS} son los .py modificados/agregados por la US respecto a la rama base (ver Fase 7) — no todo src/{bc}/."
-    },
     "pylint": {
       "enabled": true,
       "min_score": 8.0,
-      "scope": "src/{bc}/entities/ + src/{bc}/use_cases/",
-      "notes": "Invocado por CodeGuard"
+      "scope": "src/{bc}/entities/ + src/{bc}/use_cases/"
     },
     "cyclomatic_complexity": {
       "enabled": true,
       "max_per_function": 10,
-      "tool": "radon (vía CodeGuard)"
+      "tool": "radon"
     },
     "coverage": {
       "enabled": true,
@@ -166,6 +206,8 @@
       "notes": "interface_adapters y frameworks no cuentan para el umbral mínimo"
     }
   },
+
+  "design_guide": "guides/clean-architecture-bc.md",
 
   "design_patterns": {
     "clean_architecture": {
