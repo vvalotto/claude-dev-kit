@@ -23,7 +23,7 @@
       "components": {
         "model": "Modelo (dataclass inmutable)",
         "view": "Vista (QWidget o subclase)",
-        "controller": "Controlador (lógica de negocio y coordinación)",
+        "controller": "Controlador (coordina Modelo-Vista y delega la lógica de negocio a app/dominio/)",
         "factory": "Factory (creación de componentes)",
         "coordinator": "Coordinator (comunicación entre paneles)"
       }
@@ -31,17 +31,13 @@
     "component_type": {
       "default": "Panel",
       "description": "Tipo de componente UI a implementar",
-      "available": ["Panel", "Dialog", "Widget", "Window"],
-      "examples": "PanelDisplay, DialogConfiguración, WidgetEstado"
+      "available": ["Panel"],
+      "_note": "Dialog, Widget y Window todavía no tienen estructura definida en component_structure; no usarlos hasta definirla.",
+      "examples": "Estado, Display, Configuracion"
     },
     "component_path": {
       "default": "app/presentacion/paneles/{name}/",
-      "description": "Ruta base para paneles MVC en PyQt",
-      "alternatives": {
-        "panel": "app/presentacion/paneles/{name}/",
-        "dialog": "app/presentacion/dialogos/{name}/",
-        "widget": "app/presentacion/widgets/{name}/"
-      }
+      "description": "Ruta base para paneles MVC en PyQt"
     },
     "test_framework": {
       "default": "pytest + pytest-qt",
@@ -58,7 +54,7 @@
       "default": "ModeloBase",
       "description": "Clase base para modelos MVC",
       "by_component": {
-        "model": "ModeloBase (dataclass inmutable)",
+        "model": "ModeloBase si el proyecto la define; si no, dataclass(frozen=True) sin base (ver guides/pyqt-mvc.md)",
         "view": "QWidget",
         "controller": "object",
         "factory": "object",
@@ -115,9 +111,9 @@
           "class_name": "{ComponentName}Controlador",
           "base_class": "object",
           "responsibilities": [
-            "Lógica de negocio del panel",
-            "Coordinación Modelo-Vista",
-            "Interacción con servicios/coordinadores"
+            "Coordinación Modelo-Vista (conecta señales y refresca la vista)",
+            "Delegar la lógica de negocio a servicios de app/dominio/",
+            "Interacción con coordinadores"
           ]
         },
         "init": {
@@ -277,13 +273,15 @@
 
   "_comment_patterns": "Patrones específicos de PyQt/MVC",
 
+  "design_guide": "guides/pyqt-mvc.md",
+
   "design_patterns": {
     "mvc": {
       "description": "Separación estricta Modelo-Vista-Controlador",
       "rules": [
         "Modelo: dataclass inmutable, solo datos y validación",
         "Vista: QWidget, solo UI y signals",
-        "Controlador: lógica de negocio, coordina M-V"
+        "Controlador: coordina M-V y delega la lógica de negocio a app/dominio/"
       ]
     },
     "factory": {
@@ -314,13 +312,10 @@
     "diagram_tools": ["mermaid", "plantuml"]
   },
 
-  "_comment_examples": "Ejemplos de código generado para PyQt/MVC",
+  "_comment_examples": "Referencia de estilo: no se apunta a archivos concretos (no existen en otros proyectos)",
 
   "code_templates": {
-    "model_example": "app/presentacion/paneles/display/modelo.py",
-    "view_example": "app/presentacion/paneles/display/vista.py",
-    "controller_example": "app/presentacion/paneles/display/controlador.py",
-    "test_example": "tests/test_display_modelo.py"
+    "style_reference": "Un panel existente en app/presentacion/paneles/*/ (modelo.py, vista.py, controlador.py). Si el proyecto no tiene ninguno, seguir component_structure y la guía de diseño."
   },
 
   "_comment_project_specific": "Configuración específica del proyecto (si aplica)",
