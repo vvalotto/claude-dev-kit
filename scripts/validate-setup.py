@@ -24,8 +24,11 @@ Uso:
     # Validar el .feature de una US (Fase 1)
     python validate-setup.py --feature US-001 --criteria 4
 
+    # Validar el plan de implementación de una US (Fase 2)
+    python validate-setup.py --plan US-001 --criteria 4
+
 Autor: Victor Valotto
-Versión: 1.2.0
+Versión: 1.3.0
 """
 
 import sys
@@ -858,6 +861,80 @@ def run_feature_check(target: Path, us_id: str, criteria: int = None) -> int:
     return 0
 
 
+# --- Validación del plan de implementación (Fase 2) --------------------------
+
+TASK_RE = re.compile(r"^- \[[ xX]\] T(\d+) — \S")
+COVERS_RE = re.compile(r"^\s+- Cubre:\s*(.*)$")
+PLACEHOLDER_RE = re.compile(r"\{[^{}\n]+\}")
+
+
+def validate_plan_text(text: str, criteria: int = None) -> Tuple[List[str], int, int]:
+    """Validar el contenido de un plan de implementación.
+
+    Returns (problemas, cantidad_de_tareas, cantidad_de_criterios_cubiertos).
+    """
+    problems: List[str] = []
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+
+    leftovers = sorted(set(PLACEHOLDER_RE.findall(text)))
+    if leftovers:
+        problems.append("placeholders sin completar: " + ", ".join(leftovers[:5])
+                        + (" …" if len(leftovers) > 5 else ""))
+
+    tasks: List[Dict[str, Any]] = []
+    for number, raw in enumerate(text.splitlines(), start=1):
+        task = TASK_RE.match(raw)
+        if task:
+            tasks.append({"n": int(task.group(1)), "line": number, "covers": None})
+            continue
+        if tasks and re.match(r"^- \[[ xX]\]", raw):
+            problems.append(f"línea {number}: tarea sin el formato '- [ ] T{{n}} — nombre'")
+            continue
+        covers = COVERS_RE.match(raw)
+        if covers and tasks:
+            tasks[-1]["covers"] = {int(n) for n in re.findall(r"AC(\d+)", covers.group(1))}
+
+    if not tasks:
+        problems.append("no hay ninguna tarea con el formato '- [ ] T{n} — nombre'")
+    numbers = [t["n"] for t in tasks]
+    if numbers != list(range(1, len(tasks) + 1)):
+        problems.append("la numeración de tareas debe ser consecutiva desde T1: " + ", ".join(f"T{n}" for n in numbers))
+
+    covered = set()
+    for task in tasks:
+        if not task["covers"]:
+            problems.append(f"T{task['n']} (línea {task['line']}): falta 'Cubre: ACn'")
+        else:
+            covered |= task["covers"]
+
+    if criteria is not None:
+        gaps = [n for n in range(1, criteria + 1) if n not in covered]
+        if gaps:
+            problems.append("criterios sin tarea: " + ", ".join(f"AC{n}" for n in gaps))
+        extra = sorted(n for n in covered if n > criteria or n < 1)
+        if extra:
+            problems.append(f"tareas que cubren criterios inexistentes (la HU tiene {criteria}): "
+                            + ", ".join(f"AC{n}" for n in extra))
+    return problems, len(tasks), len(covered)
+
+
+def run_plan_check(target: Path, us_id: str, criteria: int = None) -> int:
+    """Validar docs/plans/{us_id}-plan.md. Returns 0 si es válido, 1 si no."""
+    path = target / "docs" / "plans" / f"{us_id}-plan.md"
+    print(f"\n{Colors.BOLD}Plan de {us_id}{Colors.NC}\n")
+    if not path.exists():
+        _line("error", str(path), "no existe")
+        return 1
+    problems, n_tasks, n_criteria = validate_plan_text(path.read_text(encoding="utf-8"), criteria)
+    if problems:
+        for problem in problems:
+            _line("error", problem)
+        print(f"\n{Colors.RED}{len(problems)} problema(s) en {path.name}.{Colors.NC}")
+        return 1
+    _line("ok", path.name, f"{n_tasks} tarea(s) para {n_criteria} criterio(s)")
+    return 0
+
+
 # =============================================================================
 # FUNCIÓN PRINCIPAL
 # =============================================================================
@@ -943,7 +1020,14 @@ Exit codes:
         '--criteria',
         type=int,
         default=None,
-        help='Con --feature: cantidad de criterios de aceptación de la HU'
+        help='Con --feature o --plan: cantidad de criterios de aceptación de la HU'
+    )
+
+    parser.add_argument(
+        '--plan',
+        metavar='US_ID',
+        default=None,
+        help='Validar docs/plans/<US_ID>-plan.md (en vez de la instalación)'
     )
 
     args = parser.parse_args()
@@ -953,7 +1037,7 @@ Exit codes:
         Colors.disable()
 
     # Modos del pipeline /implement-us: reemplazan la validación de instalación
-    if args.tools or args.context or args.feature:
+    if args.tools or args.context or args.feature or args.plan:
         exit_codes = []
         if args.tools:
             exit_codes.append(run_tools_check(args.target, args.bdd, args.profile))
@@ -961,6 +1045,8 @@ Exit codes:
             exit_codes.append(run_context_check(args.target, args.context))
         if args.feature:
             exit_codes.append(run_feature_check(args.target, args.feature, args.criteria))
+        if args.plan:
+            exit_codes.append(run_plan_check(args.target, args.plan, args.criteria))
         sys.exit(1 if any(exit_codes) else 0)
 
     try:

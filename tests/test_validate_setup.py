@@ -1,5 +1,5 @@
 """
-Tests de scripts/validate-setup.py — modos --tools, --context y --feature.
+Tests de scripts/validate-setup.py — modos --tools, --context, --feature y --plan.
 
 Cubre: parse_frontmatter, validate_context_data, run_context_check,
 _profile_test_plugins y run_tools_check.
@@ -254,3 +254,83 @@ class TestRunFeatureCheck:
     def test_invalido(self, project):
         self._write(project, "US-042-a.feature", "Feature: X\n")
         assert vs.run_feature_check(project, "US-042") == 1
+
+
+GOOD_PLAN = """# Plan de Implementación: US-042 - Alta de producto
+
+<!-- Template {US_ID} comentario ignorado -->
+
+## Trazabilidad
+
+| Criterio | Descripción | Tareas |
+|---|---|---|
+| AC1 | Alta exitosa | T1, T2 |
+| AC2 | Nombre vacío | T2 |
+
+## Tareas
+
+- [ ] T1 — ProductoModelo (modelo)
+  - `app/modelo.py`: dataclass inmutable
+  - Cubre: AC1
+- [x] T2 — ProductoControlador (controlador)
+  - `app/controlador.py`: mediador
+  - Cubre: AC1, AC2
+"""
+
+
+class TestValidatePlanText:
+    def test_valido(self):
+        problems, n_tasks, n_ac = vs.validate_plan_text(GOOD_PLAN, criteria=2)
+        assert problems == []
+        assert (n_tasks, n_ac) == (2, 2)
+
+    def test_placeholders(self):
+        problems, _, _ = vs.validate_plan_text(GOOD_PLAN.replace("ProductoModelo", "{COMPONENT_1_NAME}"), 2)
+        assert any("{COMPONENT_1_NAME}" in p for p in problems)
+
+    def test_comentarios_html_ignorados(self):
+        problems, _, _ = vs.validate_plan_text(GOOD_PLAN, 2)
+        assert not any("US_ID" in p for p in problems)
+
+    def test_sin_tareas(self):
+        problems, n, _ = vs.validate_plan_text("# Plan\n", 1)
+        assert n == 0 and any("ninguna tarea" in p for p in problems)
+
+    def test_numeracion_no_consecutiva(self):
+        problems, _, _ = vs.validate_plan_text(GOOD_PLAN.replace("T2 —", "T3 —"), 2)
+        assert any("consecutiva" in p for p in problems)
+
+    def test_checkbox_sin_formato(self):
+        problems, _, _ = vs.validate_plan_text(GOOD_PLAN + "- [ ] Otra cosa\n", 2)
+        assert any("formato" in p for p in problems)
+
+    def test_tarea_sin_cubre(self):
+        text = GOOD_PLAN.replace("  - Cubre: AC1\n- [x]", "- [x]")
+        problems, _, _ = vs.validate_plan_text(text, 2)
+        assert any("T1" in p and "Cubre" in p for p in problems)
+
+    def test_criterio_sin_tarea(self):
+        problems, _, _ = vs.validate_plan_text(GOOD_PLAN, criteria=3)
+        assert any("AC3" in p for p in problems)
+
+    def test_criterio_inexistente(self):
+        problems, _, _ = vs.validate_plan_text(GOOD_PLAN, criteria=1)
+        assert any("inexistentes" in p and "AC2" in p for p in problems)
+
+    def test_sin_criteria_no_exige_cobertura(self):
+        problems, _, _ = vs.validate_plan_text(GOOD_PLAN)
+        assert problems == []
+
+
+class TestRunPlanCheck:
+    def test_valido(self, project, capsys):
+        (project / "docs" / "plans" / "US-042-plan.md").write_text(GOOD_PLAN, encoding="utf-8")
+        assert vs.run_plan_check(project, "US-042", 2) == 0
+        assert "2 tarea(s) para 2 criterio(s)" in capsys.readouterr().out
+
+    def test_no_existe(self, project):
+        assert vs.run_plan_check(project, "US-042") == 1
+
+    def test_invalido(self, project):
+        (project / "docs" / "plans" / "US-042-plan.md").write_text("# Plan\n", encoding="utf-8")
+        assert vs.run_plan_check(project, "US-042") == 1
