@@ -122,10 +122,10 @@
         }
       },
       "test_files": {
-        "test_model": "tests/test_{component_name}_modelo.py",
-        "test_view": "tests/test_{component_name}_vista.py",
-        "test_controller": "tests/test_{component_name}_controlador.py",
-        "test_integration": "tests/integration/test_{component_name}_integration.py"
+        "test_model": "tests/unit/{component_name}/test_modelo.py",
+        "test_view": "tests/unit/{component_name}/test_vista.py",
+        "test_controller": "tests/unit/{component_name}/test_controlador.py",
+        "test_integration": "tests/integration/{component_name}/test_integration.py"
       },
       "factory_pattern": {
         "enabled": true,
@@ -342,7 +342,7 @@
 
   "template_variables": {
     "BACKGROUND_SETUP": "    Given la aplicación está iniciada\n    And la configuración está cargada",
-    "TEST_FILE_PATTERN": "- [ ] `tests/test_{component}_modelo.py` - Validación de modelo\n- [ ] `tests/test_{component}_vista.py` - Renderizado de UI\n- [ ] `tests/test_{component}_controlador.py` - Lógica de control",
+    "TEST_FILE_PATTERN": "- [ ] `tests/unit/{component}/test_modelo.py` - Validación de modelo\n- [ ] `tests/unit/{component}/test_vista.py` - Renderizado de UI\n- [ ] `tests/unit/{component}/test_controlador.py` - Lógica de control",
     "ARCHITECTURE_DESCRIPTION": "Patrón MVC implementado en {COMPONENT_NAME}\n- Factory: ComponenteFactoryUX crea el componente\n- Coordinator: UXCoordinator conecta señales\n- Compositor: UIUXCompositor maneja layout",
     "TEST_CLASS_ORGANIZATION_COMMENT": "Organización:\n- TestCreacion: Tests de inicialización\n- TestMetodos: Tests de métodos públicos\n- TestSignals: Tests de señales PyQt\n- TestValidacion: Tests de validación de datos"
   },
