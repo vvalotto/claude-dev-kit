@@ -9,8 +9,8 @@
     "version": "1.0.0",
     "author": "Claude Dev Kit",
     "created": "2026-02-13",
-    "target_stack": "Flask 2.0+ / 3.0+ + Python 3.8+",
-    "architecture": "Layered Architecture (Servicios → General → Datos)",
+    "target_stack": "Flask 2.0+ / 3.0+ + Python 3.10+",
+    "architecture": "Layered Architecture (Servicios → General ← Datos): general es el centro y no importa a nadie",
     "reference_project": "app_termostato (100% coverage, Pylint 8.41/10)"
   },
 
@@ -19,8 +19,8 @@
   "variables": {
     "architecture_pattern": {
       "default": "layered",
-      "description": "Arquitectura en capas: Servicios (API) → General (Domain) → Datos (Data Access)",
-      "available": ["layered", "clean-architecture"],
+      "description": "Arquitectura en capas: Servicios (API) y Datos (Data Access) dependen de General (Domain), que no importa a nadie",
+      "available": ["layered"],
       "layers": {
         "servicios": "API Layer (Flask endpoints, routing, blueprints)",
         "general": "Domain Layer (Business logic, core models)",
@@ -68,10 +68,7 @@
         "general": "app/general/{name}/",
         "datos": "app/datos/{name}/"
       },
-      "alternative": {
-        "feature_based": "app/features/{name}/{layer}/",
-        "recommended": "layer_based (estándar Flask)"
-      }
+      "recommended": "layer_based es la única estructura que define este perfil (estándar Flask)"
     },
     "test_framework": {
       "default": "pytest + Flask test client",
@@ -137,6 +134,29 @@
     "api_feature": {
       "description": "Feature completo con arquitectura en capas (servicios-general-datos)",
       "base_path": "app/",
+      "implementation_order": [
+        "Model",
+        "Exceptions",
+        "RepositoryInterface",
+        "RepositoryImplementation",
+        "Mapper",
+        "Service",
+        "Api",
+        "Errors",
+        "Registration"
+      ],
+      "_comment_order": "El orden es obligatorio: cada elemento depende del anterior. Incluir solo los que la US necesita, respetando el orden. Service, Mapper, Exceptions y Errors son opcionales.",
+      "order_to_files": {
+        "Model": "general.modelo",
+        "Exceptions": "general.exceptions",
+        "RepositoryInterface": "general.repositorio",
+        "RepositoryImplementation": "datos.implementacion",
+        "Mapper": "datos.mapper",
+        "Service": "general.service",
+        "Api": "servicios.api",
+        "Errors": "servicios.errors",
+        "Registration": "servicios.registration"
+      },
       "layers": {
         "servicios": {
           "path": "app/servicios/{feature}/",
@@ -144,7 +164,7 @@
           "files": {
             "api": {
               "filename": "api.py",
-              "class_name": "{FeatureName}Blueprint",
+              "instance": "bp = Blueprint('{feature}', __name__, url_prefix='/api/{feature}')",
               "pattern": "Flask Blueprint pattern",
               "responsibilities": [
                 "Definir rutas HTTP con @app.route o @bp.route",
@@ -173,26 +193,34 @@
               "description": "Error handlers específicos del feature o globales",
               "pattern": "Custom exceptions + @app.errorhandler decorators",
               "responsibilities": [
-                "Definir custom exceptions (NotFoundError, ValidationError)",
+                "Traducir a HTTP las excepciones de dominio definidas en general/{feature}/exceptions.py",
                 "Registrar error handlers (@app.errorhandler)",
                 "Formatear error responses (jsonify error details)",
                 "HTTP status codes apropiados (404, 400, 500)"
               ],
               "example_code": [
-                "class NotFoundError(Exception):",
-                "    pass",
+                "from app.general.{feature}.exceptions import NotFoundError",
                 "",
                 "@app.errorhandler(NotFoundError)",
                 "def handle_not_found(error):",
                 "    return jsonify({'error': str(error)}), 404"
               ],
               "optional": true
+            },
+            "registration": {
+              "filename": "app/__init__.py",
+              "description": "Application factory: se modifica (no se crea) para registrar el blueprint y los error handlers del feature",
+              "responsibilities": [
+                "app.register_blueprint(bp) con prefijo /api/...",
+                "Registrar los error handlers del feature",
+                "Elegir e inyectar la implementación del repositorio (o delegarlo en el Configurador)"
+              ]
             }
           }
         },
         "general": {
           "path": "app/general/{feature}/",
-          "description": "Domain Layer - Business logic y modelos de dominio",
+          "description": "Domain Layer - Business logic, modelos de dominio, interfaz del repositorio (puerto) y excepciones",
           "files": {
             "modelo": {
               "filename": "{feature}.py",
@@ -236,13 +264,7 @@
                 "Validaciones cross-entity"
               ],
               "optional": true
-            }
-          }
-        },
-        "datos": {
-          "path": "app/datos/{feature}/",
-          "description": "Data Access Layer - Persistencia y repositorios",
-          "files": {
+            },
             "repositorio": {
               "filename": "repositorio.py",
               "class_name": "{FeatureName}Repository",
@@ -273,9 +295,25 @@
                 "        pass"
               ]
             },
+            "exceptions": {
+              "filename": "exceptions.py",
+              "description": "Excepciones propias del feature (por ejemplo NotFoundError, ValidationError)",
+              "responsibilities": [
+                "Definir las excepciones de dominio del feature",
+                "Sin dependencias de flask",
+                "Se traducen a HTTP en servicios/errors.py"
+              ],
+              "optional": true
+            }
+          }
+        },
+        "datos": {
+          "path": "app/datos/{feature}/",
+          "description": "Data Access Layer - Implementaciones concretas del repositorio y mappers",
+          "files": {
             "implementacion": {
               "filename": "{storage_type}.py",
-              "description": "Implementación concreta del repositorio",
+              "description": "Implementación concreta del repositorio: implementa la ABC definida en app/general/{feature}/repositorio.py",
               "examples": {
                 "memoria": "memoria.py - In-memory storage (list, dict)",
                 "persistidor": "persistidor_json.py - JSON file persistence",
@@ -401,8 +439,8 @@
         "requires": ["client fixture"]
       },
       "bdd_tests": {
-        "path": "tests/bdd/",
-        "description": "Tests BDD con pytest-bdd",
+        "path": "tests/step_defs/",
+        "description": "Step definitions de pytest-bdd (los .feature están en tests/features/)",
         "markers": ["bdd"]
       }
     },
@@ -641,7 +679,7 @@
     }
   },
 
-  "_comment_quality_gates": "Quality gates ajustados para Flask REST APIs",
+  "_comment_quality_gates": "Valores SUGERIDOS para Flask REST APIs: el umbral vigente vive en pyproject.toml del proyecto (se confirma en Fase 0). CodeGuard no depende del perfil: se detecta en el entorno.",
 
   "quality_gates": {
     "pylint": {
@@ -650,8 +688,7 @@
       "config_file": ".pylintrc",
       "disable_checks": [
         "too-few-public-methods",
-        "invalid-name",
-        "missing-module-docstring"
+        "invalid-name"
       ],
       "notes": "Score 8.0+ indica código mantenible. Proyecto real (app_termostato): 8.41/10"
     },
@@ -701,6 +738,8 @@
     }
   },
 
+  "design_guide": "guides/flask-rest.md",
+
   "_comment_design_patterns": "Patrones de diseño recomendados para Flask REST",
 
   "design_patterns": {
@@ -719,7 +758,7 @@
         "Intercambiable capa de datos (memoria → JSON → DB)"
       ],
       "rules": [
-        "Dependencias van hacia adentro: servicios → general → datos",
+        "Dependencias van hacia el centro: servicios → general y datos → general; general no importa a nadie",
         "Domain layer NO importa Flask",
         "Data layer NO conoce HTTP/REST",
         "Comunicación entre capas via interfaces (ABC)"
