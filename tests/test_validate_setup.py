@@ -1,5 +1,5 @@
 """
-Tests de scripts/validate-setup.py — modos --tools, --context, --feature y --plan.
+Tests de scripts/validate-setup.py — modos --tools, --context, --feature y --plan (con --complete).
 
 Cubre: parse_frontmatter, validate_context_data, run_context_check,
 _profile_test_plugins y run_tools_check.
@@ -334,3 +334,48 @@ class TestRunPlanCheck:
     def test_invalido(self, project):
         (project / "docs" / "plans" / "US-042-plan.md").write_text("# Plan\n", encoding="utf-8")
         assert vs.run_plan_check(project, "US-042") == 1
+
+
+class TestPlanComplete:
+    def _project_with_files(self, project, files=("app/modelo.py", "app/controlador.py")):
+        for rel in files:
+            path = project / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("# ok")
+        return project
+
+    def test_tarea_sin_completar(self, project):
+        self._project_with_files(project)
+        problems = vs.validate_plan_complete(GOOD_PLAN, project)
+        assert problems == ["T1: tarea sin completar"]
+
+    def test_todo_completo(self, project):
+        self._project_with_files(project)
+        problems = vs.validate_plan_complete(GOOD_PLAN.replace("- [ ] T1", "- [x] T1"), project)
+        assert problems == []
+
+    def test_archivo_inexistente(self, project):
+        self._project_with_files(project, files=("app/modelo.py",))
+        problems = vs.validate_plan_complete(GOOD_PLAN.replace("- [ ] T1", "- [x] T1"), project)
+        assert problems == ["T2: no existe el archivo app/controlador.py"]
+
+    def test_subitems_sin_ruta_se_ignoran(self, project):
+        text = "- [x] T1 — Integración\n  - registrar en el contenedor\n  - Cubre: AC1\n"
+        assert vs.validate_plan_complete(text, project) == []
+
+    def test_comentarios_html_ignorados(self, project):
+        text = "<!-- - [ ] T9 — x -->\n- [x] T1 — Integración\n  - Cubre: AC1\n"
+        assert vs.validate_plan_complete(text, project) == []
+
+    def test_run_complete_ok(self, project, capsys):
+        self._project_with_files(project)
+        plan = GOOD_PLAN.replace("- [ ] T1", "- [x] T1")
+        (project / "docs" / "plans" / "US-042-plan.md").write_text(plan, encoding="utf-8")
+        assert vs.run_plan_check(project, "US-042", 2, complete=True) == 0
+        assert "todas implementadas" in capsys.readouterr().out
+
+    def test_run_complete_falla(self, project):
+        self._project_with_files(project)
+        (project / "docs" / "plans" / "US-042-plan.md").write_text(GOOD_PLAN, encoding="utf-8")
+        assert vs.run_plan_check(project, "US-042", 2, complete=True) == 1
+        assert vs.run_plan_check(project, "US-042", 2) == 0

@@ -918,20 +918,59 @@ def validate_plan_text(text: str, criteria: int = None) -> Tuple[List[str], int,
     return problems, len(tasks), len(covered)
 
 
-def run_plan_check(target: Path, us_id: str, criteria: int = None) -> int:
-    """Validar docs/plans/{us_id}-plan.md. Returns 0 si es válido, 1 si no."""
+FILE_ITEM_RE = re.compile(r"^\s+- `([^`]+)`")
+
+
+def validate_plan_complete(text: str, target: Path) -> List[str]:
+    """Comprobar que el plan quedó implementado (Fase 3).
+
+    Cada tarea debe estar marcada [x] y cada archivo listado (subitem con la
+    ruta entre backticks) debe existir bajo target. Returns problemas.
+    """
+    problems: List[str] = []
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    current = None
+    for raw in text.splitlines():
+        task = re.match(r"^- \[([ xX])\] T(\d+) — ", raw)
+        if task:
+            current = f"T{task.group(2)}"
+            if task.group(1) == " ":
+                problems.append(f"{current}: tarea sin completar")
+            continue
+        if current is None:
+            continue
+        item = FILE_ITEM_RE.match(raw)
+        if item:
+            rel = item.group(1).strip()
+            if not (target / rel).is_file():
+                problems.append(f"{current}: no existe el archivo {rel}")
+    return problems
+
+
+def run_plan_check(target: Path, us_id: str, criteria: int = None, complete: bool = False) -> int:
+    """Validar docs/plans/{us_id}-plan.md. Returns 0 si es válido, 1 si no.
+
+    Con complete=True comprueba además que todas las tareas estén hechas y
+    sus archivos existan (cierre de la Fase 3).
+    """
     path = target / "docs" / "plans" / f"{us_id}-plan.md"
     print(f"\n{Colors.BOLD}Plan de {us_id}{Colors.NC}\n")
     if not path.exists():
         _line("error", str(path), "no existe")
         return 1
-    problems, n_tasks, n_criteria = validate_plan_text(path.read_text(encoding="utf-8"), criteria)
+    text = path.read_text(encoding="utf-8")
+    problems, n_tasks, n_criteria = validate_plan_text(text, criteria)
+    if complete:
+        problems += validate_plan_complete(text, target)
     if problems:
         for problem in problems:
             _line("error", problem)
         print(f"\n{Colors.RED}{len(problems)} problema(s) en {path.name}.{Colors.NC}")
         return 1
-    _line("ok", path.name, f"{n_tasks} tarea(s) para {n_criteria} criterio(s)")
+    detail = f"{n_tasks} tarea(s) para {n_criteria} criterio(s)"
+    if complete:
+        detail += ", todas implementadas"
+    _line("ok", path.name, detail)
     return 0
 
 
@@ -1030,6 +1069,12 @@ Exit codes:
         help='Validar docs/plans/<US_ID>-plan.md (en vez de la instalación)'
     )
 
+    parser.add_argument(
+        '--complete',
+        action='store_true',
+        help='Con --plan: exigir además todas las tareas [x] y sus archivos existentes (cierre de Fase 3)'
+    )
+
     args = parser.parse_args()
 
     # Deshabilitar colores si se solicita
@@ -1046,7 +1091,7 @@ Exit codes:
         if args.feature:
             exit_codes.append(run_feature_check(args.target, args.feature, args.criteria))
         if args.plan:
-            exit_codes.append(run_plan_check(args.target, args.plan, args.criteria))
+            exit_codes.append(run_plan_check(args.target, args.plan, args.criteria, args.complete))
         sys.exit(1 if any(exit_codes) else 0)
 
     try:
