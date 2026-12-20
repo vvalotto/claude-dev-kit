@@ -19,25 +19,34 @@
       "description": "Hexagonal DDD BC-first: domain → application → infrastructure → api",
       "available": ["hexagonal"],
       "layers": {
-        "domain": "Aggregates, ValueObjects, DomainEvents, Ports (interfaces)",
-        "application": "CommandHandlers, QueryHandlers",
+        "domain": "Aggregates, Entities, ValueObjects, DomainEvents, DomainServices, Ports (interfaces)",
+        "application": "Commands, Queries (con sus DTOs), CommandHandlers, QueryHandlers",
         "infrastructure": "Repository implementations, EventStore, ACLs",
         "api": "Framework router del BC"
       },
       "golden_rule": "<bc>/domain/ no importa nada fuera de su domain/. Solo shared/domain/ es excepción."
+    },
+    "bc": {
+      "description": "Nombre del Bounded Context ({bc} en las rutas)",
+      "source": "Se toma de la HU o del architecture_doc. Si no figura en ninguno, la Fase 2 lo pregunta al usuario antes de armar el plan."
     },
     "component_type": {
       "default": "AggregateRoot",
       "description": "Tipo de componente DDD a implementar",
       "available": [
         "AggregateRoot",
+        "Entity",
         "ValueObject",
         "DomainEvent",
+        "DomainService",
         "Port",
+        "Command",
         "CommandHandler",
+        "Query",
         "QueryHandler",
         "Repository",
-        "ApiRouter"
+        "ApiRouter",
+        "Bootstrap"
       ]
     },
     "component_path": {
@@ -45,13 +54,18 @@
       "description": "Ruta base según tipo de componente y BC",
       "by_component": {
         "AggregateRoot": "src/{bc}/domain/aggregates/",
+        "Entity":        "src/{bc}/domain/entities/",
         "ValueObject":   "src/{bc}/domain/value_objects/",
         "DomainEvent":   "src/{bc}/domain/events/",
+        "DomainService": "src/{bc}/domain/services/",
         "Port":          "src/{bc}/domain/ports/",
+        "Command":       "src/{bc}/application/commands/",
         "CommandHandler":"src/{bc}/application/commands/",
+        "Query":         "src/{bc}/application/queries/",
         "QueryHandler":  "src/{bc}/application/queries/",
         "Repository":    "src/{bc}/infrastructure/repositories/",
-        "ApiRouter":     "src/{bc}/api/"
+        "ApiRouter":     "src/{bc}/api/",
+        "Bootstrap":     "src/"
       }
     },
     "test_framework": {
@@ -71,14 +85,34 @@
       "implementation_order": [
         "ValueObjects",
         "DomainEvents",
+        "Entities",
         "AggregateRoot",
+        "DomainServices",
         "Ports",
+        "Commands",
         "CommandHandlers",
+        "Queries",
         "QueryHandlers",
         "Repositories",
-        "ApiRouter"
+        "ApiRouter",
+        "Bootstrap"
       ],
-      "_comment_order": "El orden es obligatorio: cada elemento depende del anterior.",
+      "_comment_order": "El orden es obligatorio: cada elemento depende del anterior. Incluir solo los que la US necesita, respetando el orden.",
+      "order_to_files": {
+        "ValueObjects": "value_object",
+        "DomainEvents": "domain_event",
+        "Entities": "entity",
+        "AggregateRoot": "aggregate",
+        "DomainServices": "domain_service",
+        "Ports": "port",
+        "Commands": "command",
+        "CommandHandlers": "command_handler",
+        "Queries": "query",
+        "QueryHandlers": "query_handler",
+        "Repositories": "repository_impl",
+        "ApiRouter": "api_router",
+        "Bootstrap": "bootstrap"
+      },
       "files": {
         "aggregate": {
           "path": "src/{bc}/domain/aggregates/{nombre}.py",
@@ -104,12 +138,36 @@
             "Nombrado en pasado: EntidadCreada, EstadoCambiado"
           ]
         },
+        "entity": {
+          "path": "src/{bc}/domain/entities/{nombre}.py",
+          "responsibilities": [
+            "Entidad hija de un aggregate, con identidad propia",
+            "Solo se accede a través del aggregate root",
+            "Sin dependencias de infraestructura"
+          ]
+        },
+        "domain_service": {
+          "path": "src/{bc}/domain/services/{nombre}.py",
+          "responsibilities": [
+            "Lógica de dominio que no pertenece a un solo aggregate",
+            "Sin estado y sin infraestructura",
+            "Opera sobre aggregates y value objects recibidos por parámetro"
+          ]
+        },
         "port": {
           "path": "src/{bc}/domain/ports/{nombre}.py",
           "responsibilities": [
             "Define el contrato de repositorio o servicio externo",
             "Solo métodos abstractos — sin implementación",
             "Implementado en infrastructure/"
+          ]
+        },
+        "command": {
+          "path": "src/{bc}/application/commands/{nombre}_command.py",
+          "responsibilities": [
+            "Dataclass inmutable con los datos de la intención del usuario",
+            "Nombrado en imperativo: CrearPedido, CancelarPedido",
+            "Sin lógica"
           ]
         },
         "command_handler": {
@@ -119,6 +177,14 @@
             "Llama método del aggregate",
             "Persiste aggregate",
             "Sin lógica de negocio — delega al aggregate"
+          ]
+        },
+        "query": {
+          "path": "src/{bc}/application/queries/{nombre}_query.py",
+          "responsibilities": [
+            "Dataclass inmutable con los parámetros de la consulta",
+            "Define también el DTO de respuesta (vive en application/, no en domain/)",
+            "Sin lógica"
           ]
         },
         "query_handler": {
@@ -144,34 +210,42 @@
             "Traduce HTTP request → Command/Query",
             "Traduce resultado → HTTP response"
           ]
+        },
+        "bootstrap": {
+          "path": "src/bootstrap.py",
+          "responsibilities": [
+            "Único lugar que une capas: elige el repositorio concreto de cada handler",
+            "Se modifica (no se crea de cero) para registrar el BC de la US",
+            "Sin lógica de negocio"
+          ]
         }
       },
       "test_files": {
         "test_aggregate":       "tests/unit/{bc}/test_{nombre}.py",
         "test_value_object":    "tests/unit/{bc}/test_{nombre}.py",
+        "test_entity":          "tests/unit/{bc}/test_{nombre}.py",
+        "test_domain_service":  "tests/unit/{bc}/test_{nombre}.py",
         "test_command_handler": "tests/unit/{bc}/test_{nombre}_handler.py",
+        "test_query_handler":   "tests/unit/{bc}/test_{nombre}_query_handler.py",
+        "test_repository":      "tests/integration/{bc}/test_{nombre}_repository.py",
+        "test_api_router":      "tests/integration/{bc}/test_{nombre}_router.py",
         "test_integration":     "tests/integration/{bc}/test_{nombre}.py"
       }
     }
   },
 
+  "_comment_quality_gates": "Valores SUGERIDOS: el umbral vigente vive en pyproject.toml del proyecto (se confirma en Fase 0). CodeGuard no depende del perfil: se detecta en el entorno.",
+
   "quality_gates": {
-    "codeguard": {
-      "enabled": true,
-      "tool": "codeguard",
-      "command": "codeguard {PATHS} --format json",
-      "notes": "CodeGuard orquesta pylint + radon + designreviewer. Usar codeguard, nunca radon directamente. {PATHS} son los .py modificados/agregados por la US respecto a la rama base (ver Fase 7) — no todo src/{bc}/."
-    },
     "pylint": {
       "enabled": true,
       "min_score": 8.0,
-      "scope": "src/{bc}/domain/ + src/{bc}/application/",
-      "notes": "Invocado por CodeGuard"
+      "scope": "src/{bc}/domain/ + src/{bc}/application/"
     },
     "cyclomatic_complexity": {
       "enabled": true,
       "max_per_function": 10,
-      "tool": "radon (vía CodeGuard)"
+      "tool": "radon"
     },
     "coverage": {
       "enabled": true,
@@ -181,6 +255,8 @@
       "notes": "Infrastructure y api no cuentan para el umbral mínimo"
     }
   },
+
+  "design_guide": "guides/hexagonal-ddd-bc.md",
 
   "design_patterns": {
     "hexagonal_architecture": {
