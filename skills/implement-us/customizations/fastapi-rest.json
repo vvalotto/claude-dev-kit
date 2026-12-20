@@ -19,7 +19,7 @@
     "architecture_pattern": {
       "default": "layered",
       "description": "Arquitectura en capas: Router (presentación) → Service (lógica) → Repository (datos)",
-      "available": ["layered", "clean-architecture"],
+      "available": ["layered"],
       "layers": {
         "presentation": "Routers (FastAPI endpoints)",
         "business": "Services (lógica de negocio)",
@@ -30,17 +30,16 @@
     "component_type": {
       "default": "Endpoint",
       "description": "Tipo de componente a implementar en la API",
-      "available": ["Endpoint", "Service", "Repository", "Model", "Schema"],
+      "available": ["Endpoint", "Service", "Repository", "Model", "Schema", "Migration", "Exceptions", "Dependencies", "Registration"],
       "examples": "UserEndpoint, AuthService, ProductRepository, UserSchema"
     },
     "component_path": {
       "default": "app/api/{name}/",
       "description": "Ruta base para módulos de API - agrupa todos los layers de un feature",
       "structure": {
-        "feature_based": "app/api/{name}/",
-        "layer_based": "app/{layer}/{name}/"
+        "feature_based": "app/api/{name}/"
       },
-      "recommended": "feature_based (mejor cohesión)"
+      "recommended": "feature_based es la única estructura que define este perfil (mejor cohesión)"
     },
     "test_framework": {
       "default": "pytest + httpx",
@@ -60,8 +59,8 @@
       "by_component": {
         "schema": "pydantic.BaseModel (validación de datos)",
         "model": "sqlalchemy.DeclarativeBase (ORM)",
-        "service": "BaseService (lógica de negocio)",
-        "repository": "BaseRepository (CRUD genérico)",
+        "service": "BaseService si el proyecto la define; si no, clase plana (lógica de negocio)",
+        "repository": "BaseRepository si el proyecto la define; si no, clase plana (CRUD)",
         "router": "fastapi.APIRouter"
       }
     },
@@ -89,33 +88,56 @@
     "api_feature": {
       "description": "Feature completo con arquitectura en capas (router-service-repository-models)",
       "base_path": "app/api/{feature_name}/",
+      "implementation_order": [
+        "Models",
+        "Migration",
+        "Schemas",
+        "Repository",
+        "Exceptions",
+        "Service",
+        "Dependencies",
+        "Router",
+        "Registration"
+      ],
+      "_comment_order": "El orden es obligatorio: cada elemento depende del anterior. Incluir solo los que la US necesita, respetando el orden. Migration solo si la US toca models.",
+      "order_to_files": {
+        "Models": "models",
+        "Migration": "migration",
+        "Schemas": "schemas",
+        "Repository": "repository",
+        "Exceptions": "exceptions",
+        "Service": "service",
+        "Dependencies": "dependencies",
+        "Router": "router",
+        "Registration": "registration"
+      },
       "files": {
         "router": {
           "filename": "router.py",
-          "class_name": "{FeatureName}Router",
-          "decorator": "@router (APIRouter)",
+          "instance": "router = APIRouter(prefix=\"/{resources}\", tags=[\"{Feature}\"])",
           "responsibilities": [
             "Definir endpoints HTTP (GET, POST, PUT, DELETE)",
             "Validación de request/response con Pydantic",
             "Dependency injection (get_db, get_current_user)",
-            "Delegación a services"
+            "Delegación a services (sin lógica de negocio ni acceso a datos)"
           ]
         },
         "service": {
           "filename": "service.py",
           "class_name": "{FeatureName}Service",
-          "base_class": "BaseService",
+          "base_class": "BaseService (opcional: solo si el proyecto la define)",
           "responsibilities": [
             "Lógica de negocio del feature",
             "Orquestación de múltiples repositories",
             "Transacciones y validaciones complejas",
-            "Transformación de datos (entity → DTO)"
+            "Transformación de datos (entity → DTO)",
+            "No importa fastapi: ante un error lanza excepciones del feature (exceptions.py), nunca HTTPException"
           ]
         },
         "repository": {
           "filename": "repository.py",
           "class_name": "{FeatureName}Repository",
-          "base_class": "BaseRepository",
+          "base_class": "BaseRepository (opcional: solo si el proyecto la define)",
           "responsibilities": [
             "Acceso a base de datos (CRUD)",
             "Queries específicas del feature",
@@ -143,21 +165,52 @@
             "Constraints y validaciones DB"
           ]
         },
+        "migration": {
+          "path": "app/db/migrations/versions/{revision}_{feature_name}.py",
+          "responsibilities": [
+            "Revisión Alembic generada con alembic revision --autogenerate",
+            "Obligatoria si la US crea o modifica un model",
+            "Se revisa a mano antes de aprobar: el autogenerate no es infalible"
+          ]
+        },
+        "exceptions": {
+          "filename": "exceptions.py",
+          "responsibilities": [
+            "Excepciones propias del feature (por ejemplo {Feature}NotFoundError)",
+            "Sin dependencias de fastapi",
+            "Se traducen a HTTP en app/core/exception_handlers.py"
+          ]
+        },
+        "dependencies": {
+          "filename": "dependencies.py",
+          "responsibilities": [
+            "Cadena de inyección: get_db → get_{feature}_repository → get_{feature}_service",
+            "El service no instancia repositories ni sesiones"
+          ]
+        },
+        "registration": {
+          "path": "app/main.py",
+          "responsibilities": [
+            "Se modifica (no se crea): include_router con prefijo /api/v1/ y tags",
+            "Registra los exception handlers del feature en app/core/exception_handlers.py"
+          ]
+        },
         "init": {
           "filename": "__init__.py",
           "exports": ["router", "service", "repository", "schemas", "models"]
         }
       },
       "test_files": {
-        "test_router": "tests/api/test_{feature_name}_router.py",
-        "test_service": "tests/services/test_{feature_name}_service.py",
-        "test_repository": "tests/repositories/test_{feature_name}_repository.py",
-        "test_integration": "tests/integration/test_{feature_name}_e2e.py"
+        "test_service": "tests/unit/{feature_name}/test_service.py",
+        "test_schemas": "tests/unit/{feature_name}/test_schemas.py",
+        "test_router": "tests/integration/{feature_name}/test_router.py",
+        "test_repository": "tests/integration/{feature_name}/test_repository.py",
+        "test_integration": "tests/integration/{feature_name}/test_e2e.py"
       },
       "dependency_injection": {
         "enabled": true,
         "pattern": "FastAPI Depends()",
-        "example": "async def get_service(db: Session = Depends(get_db)) -> Service"
+        "example": "async def get_service(repo: Repository = Depends(get_repository)) -> Service  # get_repository recibe db: AsyncSession = Depends(get_db)"
       }
     }
   },
@@ -228,7 +281,7 @@
     ]
   },
 
-  "_comment_quality_gates": "Quality gates para APIs REST (async code, dependency injection)",
+  "_comment_quality_gates": "Valores SUGERIDOS para APIs REST: el umbral vigente vive en pyproject.toml del proyecto (se confirma en Fase 0). CodeGuard no depende del perfil: se detecta en el entorno.",
 
   "quality_gates": {
     "pylint": {
@@ -325,6 +378,8 @@
 
   "_comment_patterns": "Patrones específicos de FastAPI/REST",
 
+  "design_guide": "guides/fastapi-rest.md",
+
   "design_patterns": {
     "layered_architecture": {
       "description": "Separación en capas: Router → Service → Repository → DB",
@@ -359,7 +414,7 @@
     "repository_pattern": {
       "description": "Abstracción de acceso a datos",
       "methods": ["get_by_id", "get_multi", "create", "update", "delete"],
-      "base_class": "BaseRepository con CRUD genérico"
+      "base_class": "BaseRepository con CRUD genérico, solo si el proyecto la define"
     }
   },
 
@@ -453,14 +508,14 @@
     },
     "imports": {
       "fastapi": "from fastapi import APIRouter, Depends, HTTPException, status",
-      "pydantic": "from pydantic import BaseModel, Field, validator",
+      "pydantic": "from pydantic import BaseModel, ConfigDict, Field, field_validator",
       "sqlalchemy": "from sqlalchemy import Column, Integer, String, DateTime",
       "internal": "from app.api.{feature} import router, service, schemas"
     },
     "error_handling": {
-      "pattern": "HTTPException con status_code y detail",
-      "example": "raise HTTPException(status_code=404, detail='User not found')",
-      "custom_exceptions": "Crear custom exceptions y exception handlers"
+      "pattern": "El service lanza excepciones del feature; los exception handlers las traducen a HTTP (status_code y detail)",
+      "example": "raise UserNotFoundError(user_id)  # en el service; el handler responde 404",
+      "custom_exceptions": "app/api/{feature_name}/exceptions.py; handlers centralizados en app/core/exception_handlers.py"
     },
     "logging": {
       "library": "logging (standard library)",
@@ -489,7 +544,7 @@
 
   "template_variables": {
     "BACKGROUND_SETUP": "    Given el servidor API está corriendo\n    And las variables de entorno están configuradas",
-    "TEST_FILE_PATTERN": "- [ ] `tests/test_{component}_service.py` - Lógica de negocio\n- [ ] `tests/test_{component}_router.py` - Endpoints\n- [ ] `tests/test_{component}_schema.py` - Validación",
+    "TEST_FILE_PATTERN": "- [ ] `tests/unit/{component}/test_service.py` - Lógica de negocio\n- [ ] `tests/integration/{component}/test_router.py` - Endpoints\n- [ ] `tests/unit/{component}/test_schemas.py` - Validación",
     "ARCHITECTURE_DESCRIPTION": "Arquitectura en capas implementada\n- Router: Define endpoints REST\n- Service: Lógica de negocio\n- Schema: Validación con Pydantic",
     "TEST_CLASS_ORGANIZATION_COMMENT": "Organización:\n- TestCreacion: Tests de inicialización de service\n- TestMetodos: Tests de lógica de negocio\n- TestIntegracion: Tests de endpoints REST (async)\n- TestValidacion: Tests de schemas Pydantic"
   },
