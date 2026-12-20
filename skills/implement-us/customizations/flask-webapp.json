@@ -20,7 +20,7 @@
     "architecture_pattern": {
       "default": "bff",
       "description": "BFF (Backend for Frontend) + Server-Side Rendering con Jinja2",
-      "available": ["bff", "monolithic-webapp"],
+      "available": ["bff"],
       "pattern_details": {
         "bff": {
           "description": "Webapp actúa como proxy/adaptador a API backend separada",
@@ -64,10 +64,7 @@
         "static_js": "webapp/static/js/{feature}.js",
         "static_css": "webapp/static/css/{feature}.css"
       },
-      "alternative": {
-        "blueprints": "webapp/{feature}/ con routes+templates por feature",
-        "recommended": "templates_by_feature (más organizado)"
-      }
+      "recommended": "templates_by_feature con routes.py central; blueprints por feature no están definidos en este perfil"
     },
     "test_framework": {
       "default": "pytest + Flask test client",
@@ -140,6 +137,25 @@
     "page_feature": {
       "description": "Feature completo con route, template y assets frontend",
       "base_path": "webapp/",
+      "implementation_order": [
+        "ApiClient",
+        "Forms",
+        "Helpers",
+        "Routes",
+        "Templates",
+        "Javascript",
+        "Css"
+      ],
+      "_comment_order": "El orden es obligatorio: cada elemento depende del anterior. Incluir solo los que la US necesita. ApiClient, Forms y Routes son archivos COMPARTIDOS: la tarea los modifica, no los crea (solo se crean si no existen). Helpers es opcional.",
+      "order_to_files": {
+        "ApiClient": "backend_client.api_client",
+        "Forms": "forms.forms",
+        "Helpers": "helpers.helpers",
+        "Routes": "routes.main_routes",
+        "Templates": "templates.feature_template",
+        "Javascript": "static.javascript",
+        "Css": "static.css"
+      },
       "layers": {
         "routes": {
           "path": "webapp/routes.py",
@@ -148,7 +164,8 @@
           "files": {
             "main_routes": {
               "filename": "routes.py",
-              "class_name": "Blueprint('main', __name__)",
+              "instance": "main_bp = Blueprint('main', __name__)",
+              "mode": "modificar (archivo compartido: se agregan rutas; se crea solo si no existe)",
               "responsibilities": [
                 "Definir rutas HTTP con @app.route o @bp.route",
                 "Renderizar templates con render_template()",
@@ -366,6 +383,7 @@
           "files": {
             "api_client": {
               "filename": "api_client.py",
+              "mode": "modificar (archivo compartido: se agregan métodos; se crea solo si no existe)",
               "class_name": "APIClient",
               "pattern": "HTTP client con requests library",
               "responsibilities": [
@@ -421,6 +439,7 @@
           "files": {
             "forms": {
               "filename": "forms.py",
+              "mode": "modificar (archivo compartido: se agregan forms; se crea solo si no existe)",
               "description": "Definición de forms con Flask-WTF",
               "pattern": "class Form(FlaskForm)",
               "responsibilities": [
@@ -442,6 +461,22 @@
                 "                         validators=[DataRequired(),",
                 "                                   NumberRange(min=0)])",
                 "    submit = SubmitField('Guardar')"
+              ],
+              "optional": true
+            }
+          }
+        },
+        "helpers": {
+          "path": "webapp/",
+          "description": "Funciones puras para adaptar datos de la API a la vista (opcional)",
+          "files": {
+            "helpers": {
+              "filename": "helpers.py",
+              "description": "Transformaciones para la vista: formatear fechas, agrupar datos, armar view-models",
+              "responsibilities": [
+                "Funciones puras, sin Flask ni llamadas a la API",
+                "Se testean como unitarios en tests/unit/",
+                "Sin lógica de negocio: solo presentación"
               ],
               "optional": true
             }
@@ -531,8 +566,8 @@
         "requires": ["client fixture", "mock de api_client"]
       },
       "bdd_tests": {
-        "path": "tests/bdd/",
-        "description": "Tests BDD con pytest-bdd",
+        "path": "tests/step_defs/",
+        "description": "Step definitions de pytest-bdd (los .feature están en tests/features/). Verifican lo observable en el servidor; los criterios solo de JavaScript se verifican a mano",
         "markers": ["bdd"]
       }
     },
@@ -786,7 +821,7 @@
     }
   },
 
-  "_comment_quality_gates": "Quality gates ajustados para Flask webapps",
+  "_comment_quality_gates": "Valores SUGERIDOS para Flask webapps: el umbral vigente vive en pyproject.toml del proyecto (se confirma en Fase 0). CodeGuard no depende del perfil: se detecta en el entorno.",
 
   "quality_gates": {
     "pylint": {
@@ -795,8 +830,7 @@
       "config_file": ".pylintrc",
       "disable_checks": [
         "too-few-public-methods",
-        "invalid-name",
-        "missing-module-docstring"
+        "invalid-name"
       ],
       "notes": "Score 8.0+ para código mantenible"
     },
@@ -847,6 +881,8 @@
       }
     }
   },
+
+  "design_guide": "guides/flask-webapp.md",
 
   "_comment_design_patterns": "Patrones de diseño para Flask webapps fullstack",
 
