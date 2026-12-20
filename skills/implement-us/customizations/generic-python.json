@@ -9,7 +9,7 @@
     "version": "1.0.0",
     "author": "Claude Dev Kit",
     "created": "2026-02-13",
-    "target_stack": "Python 3.8+",
+    "target_stack": "Python 3.10+",
     "architecture": "Flexible - Sin patrón arquitectónico forzado"
   },
 
@@ -28,6 +28,10 @@
   "_comment_variables": "Mínimos overrides - Usa mayoría de defaults del config base",
 
   "variables": {
+    "architecture_pattern": {
+      "default": "generic",
+      "description": "Sin patrón arquitectónico forzado: módulos y paquetes Python con las reglas mínimas de guides/generic-python.md. Si el proyecto sigue una arquitectura concreta, usar el perfil que le corresponde."
+    },
     "component_type": {
       "default": "Module",
       "description": "Tipo de componente genérico a implementar",
@@ -68,14 +72,30 @@
         }
       },
       "test_files": {
-        "test_main": "tests/test_{module_name}.py",
+        "test_main": "tests/unit/test_{module_name}.py",
         "test_integration": "tests/integration/test_{module_name}_integration.py"
+      },
+      "implementation_order": [
+        "Exceptions",
+        "Types",
+        "Main",
+        "Init",
+        "Cli"
+      ],
+      "_comment_order": "Incluir solo los que la US necesita, respetando el orden. Exceptions, Types y Cli son opcionales.",
+      "order_to_files": {
+        "Exceptions": "optional_files: exceptions.py",
+        "Types": "optional_files: types.py",
+        "Main": "files.main",
+        "Init": "files.init",
+        "Cli": "optional_files: cli.py"
       },
       "optional_files": [
         "constants.py (constantes del módulo)",
         "exceptions.py (excepciones custom)",
         "types.py (type aliases y protocols)",
-        "utils.py (funciones auxiliares)"
+        "utils.py (funciones auxiliares)",
+        "cli.py (punto de entrada: solo parsea argumentos y delega en la API pública)"
       ]
     },
     "python_package": {
@@ -87,12 +107,27 @@
         "docs/": "Documentación",
         "examples/": "Ejemplos de uso"
       },
-      "files": [
-        "__init__.py",
-        "core.py",
-        "utils.py",
-        "exceptions.py"
-      ]
+      "files": {
+        "init": {
+          "filename": "__init__.py",
+          "description": "API pública del paquete",
+          "pattern": "__all__ = ['Class1', 'function1']"
+        },
+        "core": {
+          "filename": "core.py",
+          "description": "Lógica principal del paquete"
+        },
+        "utils": {
+          "filename": "utils.py",
+          "description": "Funciones auxiliares cohesivas (opcional)",
+          "optional": true
+        },
+        "exceptions": {
+          "filename": "exceptions.py",
+          "description": "Excepciones propias del paquete (opcional)",
+          "optional": true
+        }
+      }
     }
   },
 
@@ -107,7 +142,8 @@
       "integration": "Tests de integración",
       "slow": "Tests lentos (>1s)",
       "requires_network": "Tests que requieren conexión de red",
-      "requires_file": "Tests que requieren archivos del sistema"
+      "requires_file": "Tests que requieren archivos del sistema",
+    "bdd": "Tests BDD con Gherkin scenarios"
     },
     "coverage_config": {
       "source": ["src"],
@@ -129,7 +165,7 @@
 
   "_comment_quality_gates": "Quality gates estándar del config base (sin modificaciones)",
 
-  "quality_gates_note": "Este perfil usa los quality gates por defecto del config.json base: Pylint ≥8.0, CC ≤10, MI ≥20, Coverage ≥95%",
+  "quality_gates_note": "Este perfil usa los valores SUGERIDOS del config.json base (Pylint ≥8.0, CC ≤10, MI ≥20, Coverage ≥95%). El umbral vigente vive en pyproject.toml del proyecto (se confirma en Fase 0).",
 
   "_comment_dependencies": "Dependencias mínimas para Python genérico",
 
@@ -152,6 +188,8 @@
       "pytest-timeout>=2.1.0 (timeout para tests lentos)"
     ]
   },
+
+  "design_guide": "guides/generic-python.md",
 
   "_comment_patterns": "Patrones recomendados para Python genérico",
 
@@ -242,7 +280,7 @@
       "name": "{package_name}",
       "version": "0.1.0",
       "description": "Package description",
-      "python_requires": ">=3.8"
+      "python_requires": ">=3.10"
     },
     "entry_points": "Para CLI tools: [project.scripts]",
     "classifiers": "PyPI classifiers para mejor descubrimiento"
@@ -279,7 +317,7 @@
 
   "template_variables": {
     "BACKGROUND_SETUP": "    Given el sistema está inicializado\n    And las dependencias están cargadas",
-    "TEST_FILE_PATTERN": "- [ ] `tests/test_{component}.py` - Tests del módulo",
+    "TEST_FILE_PATTERN": "- [ ] `tests/unit/test_{component}.py` - Tests del módulo",
     "ARCHITECTURE_DESCRIPTION": "Arquitectura modular implementada\n- Módulo principal expone API pública\n- Helpers internos organizados por responsabilidad",
     "TEST_CLASS_ORGANIZATION_COMMENT": "Organización:\n- TestCreacion: Tests de inicialización\n- TestMetodos: Tests de métodos públicos\n- TestIntegracion: Tests de integración entre componentes\n- TestValidacion: Tests de validación de datos"
   },
