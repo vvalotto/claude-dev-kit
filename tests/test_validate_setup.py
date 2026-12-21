@@ -271,9 +271,14 @@ GOOD_PLAN = """# Plan de Implementación: US-042 - Alta de producto
 
 - [ ] T1 — ProductoModelo (modelo)
   - `app/modelo.py`: dataclass inmutable
+  - Contrato:
+    - `ProductoModelo.crear(nombre: str) -> ProductoModelo` — lanza `ValidacionError` si el nombre está vacío
   - Cubre: AC1
 - [x] T2 — ProductoControlador (controlador)
   - `app/controlador.py`: mediador
+  - Contrato:
+    - `ProductoControlador.alta(nombre: str) -> None`
+    - `ProductoControlador.listar() -> list[str]`
   - Cubre: AC1, AC2
 """
 
@@ -379,3 +384,44 @@ class TestPlanComplete:
         (project / "docs" / "plans" / "US-042-plan.md").write_text(GOOD_PLAN, encoding="utf-8")
         assert vs.run_plan_check(project, "US-042", 2, complete=True) == 1
         assert vs.run_plan_check(project, "US-042", 2) == 0
+
+
+class TestPlanContrato:
+    def test_sin_contrato(self):
+        text = GOOD_PLAN.replace("  - Contrato:\n    - `ProductoControlador.alta(nombre: str) -> None`\n"
+                                 "    - `ProductoControlador.listar() -> list[str]`\n", "")
+        problems, _, _ = vs.validate_plan_text(text, 2)
+        assert any("T2" in p and "falta 'Contrato:'" in p for p in problems)
+
+    def test_contrato_vacio(self):
+        text = GOOD_PLAN.replace("    - `ProductoModelo.crear(nombre: str) -> ProductoModelo` — lanza `ValidacionError` si el nombre está vacío\n", "")
+        problems, _, _ = vs.validate_plan_text(text, 2)
+        assert any("T1" in p and "vacío" in p for p in problems)
+
+    def test_ninguno_con_motivo(self):
+        text = GOOD_PLAN.replace("  - Contrato:\n    - `ProductoControlador.alta(nombre: str) -> None`\n"
+                                 "    - `ProductoControlador.listar() -> list[str]`\n",
+                                 "  - Contrato: ninguno — solo cableado\n")
+        problems, _, _ = vs.validate_plan_text(text, 2)
+        assert problems == []
+
+    def test_ninguno_sin_motivo(self):
+        text = GOOD_PLAN.replace("  - Contrato:\n    - `ProductoControlador.alta(nombre: str) -> None`\n"
+                                 "    - `ProductoControlador.listar() -> list[str]`\n",
+                                 "  - Contrato: ninguno\n")
+        problems, _, _ = vs.validate_plan_text(text, 2)
+        assert any("T2" in p and "ninguno" in p for p in problems)
+
+    def test_contrato_en_linea_sin_ninguno(self):
+        text = GOOD_PLAN.replace("  - Contrato:\n    - `ProductoControlador.alta(nombre: str) -> None`\n"
+                                 "    - `ProductoControlador.listar() -> list[str]`\n",
+                                 "  - Contrato: alta y listar\n")
+        problems, _, _ = vs.validate_plan_text(text, 2)
+        assert any("T2" in p and "subitems" in p for p in problems)
+
+    def test_complete_ignora_firmas_del_contrato(self, project):
+        for rel in ("app/modelo.py", "app/controlador.py"):
+            (project / rel).parent.mkdir(parents=True, exist_ok=True)
+            (project / rel).write_text("# ok")
+        plan = GOOD_PLAN.replace("- [ ] T1", "- [x] T1")
+        assert vs.validate_plan_complete(plan, project) == []

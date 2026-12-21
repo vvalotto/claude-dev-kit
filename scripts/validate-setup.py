@@ -865,6 +865,8 @@ def run_feature_check(target: Path, us_id: str, criteria: int = None) -> int:
 
 TASK_RE = re.compile(r"^- \[[ xX]\] T(\d+) — \S")
 COVERS_RE = re.compile(r"^\s+- Cubre:\s*(.*)$")
+CONTRACT_RE = re.compile(r"^(\s+)- Contrato:\s*(.*)$")
+NO_CONTRACT_RE = re.compile(r"^ninguno\s*[—-]\s*\S", re.IGNORECASE)
 PLACEHOLDER_RE = re.compile(r"\{[^{}\n]+\}")
 
 
@@ -882,14 +884,27 @@ def validate_plan_text(text: str, criteria: int = None) -> Tuple[List[str], int,
                         + (" …" if len(leftovers) > 5 else ""))
 
     tasks: List[Dict[str, Any]] = []
+    contract_indent = None
     for number, raw in enumerate(text.splitlines(), start=1):
         task = TASK_RE.match(raw)
         if task:
-            tasks.append({"n": int(task.group(1)), "line": number, "covers": None})
+            tasks.append({"n": int(task.group(1)), "line": number, "covers": None, "contract": None})
+            contract_indent = None
             continue
         if tasks and re.match(r"^- \[[ xX]\]", raw):
             problems.append(f"línea {number}: tarea sin el formato '- [ ] T{{n}} — nombre'")
             continue
+        contract = CONTRACT_RE.match(raw)
+        if contract and tasks:
+            tasks[-1]["contract"] = {"inline": contract.group(2).strip(), "items": 0}
+            contract_indent = len(contract.group(1))
+            continue
+        if contract_indent is not None and tasks:
+            item = re.match(r"^(\s+)- \S", raw)
+            if item and len(item.group(1)) > contract_indent:
+                tasks[-1]["contract"]["items"] += 1
+                continue
+            contract_indent = None
         covers = COVERS_RE.match(raw)
         if covers and tasks:
             tasks[-1]["covers"] = {int(n) for n in re.findall(r"AC(\d+)", covers.group(1))}
@@ -899,6 +914,17 @@ def validate_plan_text(text: str, criteria: int = None) -> Tuple[List[str], int,
     numbers = [t["n"] for t in tasks]
     if numbers != list(range(1, len(tasks) + 1)):
         problems.append("la numeración de tareas debe ser consecutiva desde T1: " + ", ".join(f"T{n}" for n in numbers))
+
+    for task in tasks:
+        contract = task["contract"]
+        label = f"T{task['n']} (línea {task['line']})"
+        if contract is None:
+            problems.append(f"{label}: falta 'Contrato:'")
+        elif contract["inline"]:
+            if not NO_CONTRACT_RE.match(contract["inline"]):
+                problems.append(f"{label}: 'Contrato:' debe listar firmas como subitems o decir 'ninguno — motivo'")
+        elif contract["items"] == 0:
+            problems.append(f"{label}: 'Contrato:' vacío (listá las firmas o escribí 'ninguno — motivo')")
 
     covered = set()
     for task in tasks:
@@ -930,15 +956,26 @@ def validate_plan_complete(text: str, target: Path) -> List[str]:
     problems: List[str] = []
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     current = None
+    contract_indent = None
     for raw in text.splitlines():
         task = re.match(r"^- \[([ xX])\] T(\d+) — ", raw)
         if task:
             current = f"T{task.group(2)}"
+            contract_indent = None
             if task.group(1) == " ":
                 problems.append(f"{current}: tarea sin completar")
             continue
         if current is None:
             continue
+        contract = CONTRACT_RE.match(raw)
+        if contract:
+            contract_indent = len(contract.group(1))
+            continue
+        if contract_indent is not None:
+            item = re.match(r"^(\s+)- \S", raw)
+            if item and len(item.group(1)) > contract_indent:
+                continue
+            contract_indent = None
         item = FILE_ITEM_RE.match(raw)
         if item:
             rel = item.group(1).strip()
