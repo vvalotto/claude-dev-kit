@@ -1,29 +1,31 @@
 # Fase 5: Tests de Integración
 
-**Objetivo:** Validar que múltiples componentes funcionan correctamente juntos, probando flujos end-to-end del sistema.
+**Objetivo:** Verificar que los módulos y paquetes del proyecto **se usan correctamente entre sí**: que lo que el llamador supone del colaborador es lo que el colaborador hace realmente.
 
+> **📌 Instrucción de ejecución:** Seguir este archivo de arriba a abajo, en el orden en que aparecen los pasos. No saltar ni reordenar.
+
+**Principios**
+
+- Un test unitario sustituye al colaborador por un doble, así que pasa aunque el colaborador real tenga otra firma, otro tipo de retorno o lance otra excepción. La integración detecta ese desvío de contrato: llama al colaborador **real**.
+- La unidad de diseño es la **arista de dependencia** `A → B` (el módulo A usa al módulo B). Cada arista entre módulos propios necesita su test.
+- Los módulos propios se integran **reales**. Solo se sustituye el **borde externo**: red, servicios de terceros, reloj, azar. La base de datos usa una base de prueba; el filesystem, `tmp_path`.
+- Que el `import` exista y respete la dirección de dependencias es un chequeo **estático** (Fase 3 y guía de diseño), no esta fase.
 
 ---
 
-## 🔴 Acción Requerida — Verificar precondiciones
-
-Antes de comenzar esta fase, confirmá que los tests unitarios de Fase 4 pasan:
+## Paso 1 🔴 — Verificar precondiciones
 
 ```bash
-pytest tests/unit/ -v --tb=short
+python .claude/scripts/validate-setup.py --plan {US_ID} --criteria {M} --complete
+pytest tests/unit/ -q
+ls docs/plans/{US_ID}-test-design.md
 ```
 
-> La precondición es que **los tests pasan**, no solo que el directorio existe.
-> Si `tests/unit/` no tiene tests aún, significa que Fase 4 no se completó — completala primero.
-> Si algún test falla, resolvé los fallos en Fase 4 antes de continuar.
-
-Si algún test falla, **no avances** — completá Fase 4 primero.
+Si alguno falla, **no avances**: volvé a la Fase 3 o a la Fase 4 según corresponda. (`{M}` es la cantidad de criterios de aceptación de la HU.)
 
 ---
 
-## 🔴 Acción Requerida — Iniciar tracking de fase
-
-Ejecutá como primera acción, antes de cualquier otra:
+## Paso 2 🔴 — Iniciar tracking
 
 ```bash
 python .claude/tracking/tracker_cli.py start-phase 5 "Tests de Integración"
@@ -31,560 +33,133 @@ python .claude/tracking/tracker_cli.py start-phase 5 "Tests de Integración"
 
 ---
 
-## Acción
+## Paso 3 — Cargar el contexto de testing
 
-Crear tests que validen la integración entre componentes implementados, simulando flujos reales de uso del sistema.
+Leé:
 
-**Diferencia con Tests Unitarios:**
-- **Unitarios:** Prueban componentes aislados con mocks
-- **Integración:** Prueban componentes trabajando juntos con dependencias reales o parcialmente mockeadas
-
-**Template:** `.claude/templates/testing/test-integration.py.tpl`
-
----
-
-## Estrategias de Integración por Stack
-
-### PyQt/MVC
-
-**Flujos típicos a testear:**
-- Señal desde modelo → actualización de vista
-- Acción del usuario en vista → actualización de modelo vía controlador
-- Comunicación entre múltiples paneles/componentes
-- Integración con servicios externos (servidor, DB, APIs)
-
-**Herramientas:**
-- `pytest-qt` para simular interacción de usuario (qtbot.mouseClick, qtbot.keyClicks)
-- `qtbot.waitSignal()` para esperar señales
-- Mocks de servicios externos (servidores, APIs)
+1. `docs/plans/{US_ID}-context.md`: `profile`.
+2. El perfil `.claude/skills/implement-us/customizations/{profile}.json`:
+   - `test_framework_config`: markers, fixtures requeridas y, si existe, `test_structure.integration_tests` (ruta y naming);
+   - si el perfil no define `integration_tests`, las rutas de integración son las entradas de `test_files` en `component_structure` que empiezan por `tests/integration/`.
+3. La guía de diseño (`design_guide`): reglas de dirección de dependencias y sus comandos de verificación.
+4. `docs/plans/{US_ID}-test-design.md`: los casos marcados `pasa a Fase 5` en la Fase 4.
 
 ---
 
-### FastAPI/Layered
+## Paso 4 🔴 — Obtener las aristas de dependencia
 
-**Flujos típicos a testear:**
-- Endpoint → Service → Repository → Database
-- Middleware → Endpoint → Response
-- Autenticación/autorización en endpoints
-- Manejo de excepciones end-to-end
-- Validación de datos a través de capas
-
-**Herramientas:**
-- `TestClient` de FastAPI para requests HTTP
-- Base de datos de prueba (SQLite, TestContainers)
-- Mocks de servicios externos (APIs terceros)
-
----
-
-### Generic Python
-
-**Flujos típicos a testear:**
-- Múltiples clases/módulos trabajando juntos
-- Pipelines de procesamiento de datos
-- Integración con sistemas de archivos
-- Integración con APIs/servicios externos
-
-**Herramientas:**
-- `unittest.mock` para mocks complejos
-- `tmp_path` para filesystem testing
-- Fixtures que crean entornos de prueba completos
-
----
-
-## Pasos de Implementación
-
-### 1. Identificar flujos de integración críticos
-
-Basarse en los escenarios BDD de la Fase 1 para identificar flujos end-to-end que deben testearse.
-
-**Preguntas a responder:**
-- ¿Qué flujo completo ejecuta el usuario?
-- ¿Qué componentes están involucrados?
-- ¿Cuáles son los puntos de integración críticos?
-- ¿Qué puede fallar en la comunicación entre componentes?
-
----
-
-### 2. Crear archivo de tests de integración
-
-Convención: `tests/integration/test_{feature}_integration.py`
-
-**Estructura recomendada:**
-```python
-"""Tests de integración para {FEATURE_NAME}."""
-import pytest
-# Imports específicos según stack
-
-class TestIntegration{Feature}:
-    """Tests de integración del flujo completo."""
-
-    def test_flujo_exitoso_completo(self, fixtures):
-        """Test del happy path end-to-end."""
-        # Arrange: Setup del sistema completo
-        # Act: Ejecutar acción que atraviesa múltiples componentes
-        # Assert: Validar resultado final y estados intermedios
-        pass
-
-    def test_flujo_con_error_en_componente_intermedio(self, fixtures):
-        """Test de manejo de errores entre componentes."""
-        pass
-
-    def test_flujo_con_datos_edge_case(self, fixtures):
-        """Test con datos límite que atraviesan el sistema."""
-        pass
-```
-
----
-
-### 3. Implementar tests con dependencias reales o mockeadas
-
-#### Ejemplos por Stack
-
-**PyQt/MVC - Test de integración Modelo-Vista-Controlador:**
-```python
-# tests/integration/test_user_profile_integration.py
-import pytest
-from PyQt6.QtCore import Qt
-from app.presentacion.paneles.user_profile.modelo import UserProfileModelo
-from app.presentacion.paneles.user_profile.vista import UserProfileVista
-from app.presentacion.paneles.user_profile.controlador import UserProfileControlador
-
-class TestUserProfileIntegration:
-    """Tests de integración del panel User Profile."""
-
-    @pytest.fixture
-    def user_profile_system(self, qtbot):
-        """Sistema completo: modelo + vista + controlador."""
-        modelo = UserProfileModelo(nombre="", edad=0)
-        vista = UserProfileVista()
-        controlador = UserProfileControlador(modelo, vista)
-
-        qtbot.addWidget(vista)
-        return controlador, vista, modelo
-
-    def test_actualizar_nombre_actualiza_vista(self, qtbot, user_profile_system):
-        """Usuario actualiza nombre → vista se actualiza."""
-        controlador, vista, _ = user_profile_system
-
-        # Simular que usuario escribe en el campo de nombre
-        qtbot.keyClicks(vista.input_nombre, "Juan Pérez")
-        qtbot.mouseClick(vista.btn_guardar, Qt.MouseButton.LeftButton)
-
-        # Esperar señal de actualización
-        with qtbot.waitSignal(controlador.modelo_actualizado, timeout=1000):
-            pass
-
-        # Validar que modelo se actualizó
-        assert controlador.modelo.nombre == "Juan Pérez"
-
-        # Validar que vista muestra el nombre
-        assert vista.label_nombre.text() == "Juan Pérez"
-
-    def test_integracion_con_servicio_externo(self, qtbot, user_profile_system, mocker):
-        """Flujo completo: UI → Controlador → Servicio → Backend."""
-        controlador, vista, _ = user_profile_system
-
-        # Mock del servicio de guardado
-        mock_service = mocker.patch('app.services.user_service.save_user')
-        mock_service.return_value = True
-
-        # Usuario guarda perfil
-        qtbot.keyClicks(vista.input_nombre, "Juan Pérez")
-        qtbot.mouseClick(vista.btn_guardar, Qt.MouseButton.LeftButton)
-
-        # Validar que servicio fue llamado
-        mock_service.assert_called_once()
-        call_args = mock_service.call_args[0][0]
-        assert call_args.nombre == "Juan Pérez"
-
-    def test_comunicacion_entre_paneles(self, qtbot):
-        """Test de señales entre múltiples componentes."""
-        from app.presentacion.paneles.user_profile.controlador import UserProfileControlador
-        from app.presentacion.paneles.dashboard.controlador import DashboardControlador
-
-        profile_ctrl = UserProfileControlador(
-            UserProfileModelo(),
-            UserProfileVista()
-        )
-        dashboard_ctrl = DashboardControlador()
-
-        # Conectar señal entre paneles
-        profile_ctrl.usuario_actualizado.connect(
-            dashboard_ctrl.on_usuario_actualizado
-        )
-
-        # Actualizar perfil
-        nuevo_modelo = UserProfileModelo(nombre="Juan", edad=30)
-
-        with qtbot.waitSignal(dashboard_ctrl.vista_actualizada, timeout=1000):
-            profile_ctrl.actualizar_modelo(nuevo_modelo)
-
-        # Validar que dashboard recibió la actualización
-        assert dashboard_ctrl.usuario_actual.nombre == "Juan"
-```
-
----
-
-**FastAPI/Layered - Test de integración Endpoint-Service-Repository:**
-```python
-# tests/integration/test_user_endpoints_integration.py
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from app.main import app
-from app.database import Base, get_db
-from app.models.user import User
-
-SQLALCHEMY_DATABASE_URL = "sqlite:///./test.db"
-
-@pytest.fixture
-def test_db():
-    """Base de datos de prueba con datos iniciales."""
-    engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False})
-    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
-    Base.metadata.create_all(bind=engine)
-
-    def override_get_db():
-        try:
-            db = TestingSessionLocal()
-            yield db
-        finally:
-            db.close()
-
-    app.dependency_overrides[get_db] = override_get_db
-
-    db = TestingSessionLocal()
-    yield db
-
-    db.close()
-    Base.metadata.drop_all(bind=engine)
-
-@pytest.fixture
-def client(test_db):
-    """Cliente HTTP de testing."""
-    return TestClient(app)
-
-class TestUserEndpointsIntegration:
-    """Tests de integración de endpoints de usuario."""
-
-    def test_crear_usuario_flujo_completo(self, client, test_db):
-        """POST /users → Service → Repository → DB."""
-        # Crear usuario vía API
-        response = client.post(
-            "/api/v1/users",
-            json={"email": "test@example.com", "nombre": "Juan", "edad": 30}
-        )
-
-        assert response.status_code == 201
-        data = response.json()
-        assert data["email"] == "test@example.com"
-        assert "id" in data
-
-        # Validar que se guardó en DB
-        user_in_db = test_db.query(User).filter(User.email == "test@example.com").first()
-        assert user_in_db is not None
-        assert user_in_db.nombre == "Juan"
-
-    def test_obtener_actualizar_eliminar_flujo(self, client, test_db):
-        """Test CRUD completo end-to-end."""
-        # 1. Crear usuario
-        response = client.post(
-            "/api/v1/users",
-            json={"email": "test@example.com", "nombre": "Juan", "edad": 30}
-        )
-        user_id = response.json()["id"]
-
-        # 2. Obtener usuario
-        response = client.get(f"/api/v1/users/{user_id}")
-        assert response.status_code == 200
-        assert response.json()["nombre"] == "Juan"
-
-        # 3. Actualizar usuario
-        response = client.put(
-            f"/api/v1/users/{user_id}",
-            json={"nombre": "Juan Pérez", "edad": 31}
-        )
-        assert response.status_code == 200
-        assert response.json()["nombre"] == "Juan Pérez"
-
-        # 4. Eliminar usuario
-        response = client.delete(f"/api/v1/users/{user_id}")
-        assert response.status_code == 204
-
-        # 5. Validar que ya no existe
-        response = client.get(f"/api/v1/users/{user_id}")
-        assert response.status_code == 404
-
-    def test_validacion_propagada_a_traves_de_capas(self, client):
-        """Validación de Pydantic → 422 en endpoint."""
-        # Email inválido debe ser rechazado
-        response = client.post(
-            "/api/v1/users",
-            json={"email": "not-an-email", "nombre": "Juan", "edad": 30}
-        )
-
-        assert response.status_code == 422
-        assert "email" in response.json()["detail"][0]["loc"]
-
-    def test_autenticacion_end_to_end(self, client, test_db):
-        """Login → Token → Endpoint protegido."""
-        # 1. Crear usuario con password
-        client.post(
-            "/api/v1/auth/register",
-            json={"email": "user@example.com", "password": "secret123"}
-        )
-
-        # 2. Login para obtener token
-        response = client.post(
-            "/api/v1/auth/login",
-            data={"username": "user@example.com", "password": "secret123"}
-        )
-        token = response.json()["access_token"]
-
-        # 3. Acceder a endpoint protegido
-        response = client.get(
-            "/api/v1/users/me",
-            headers={"Authorization": f"Bearer {token}"}
-        )
-
-        assert response.status_code == 200
-        assert response.json()["email"] == "user@example.com"
-```
-
----
-
-**Generic Python - Test de integración de pipeline:**
-```python
-# tests/integration/test_data_pipeline_integration.py
-import pytest
-from pathlib import Path
-from app.pipeline.extractor import DataExtractor
-from app.pipeline.transformer import DataTransformer
-from app.pipeline.loader import DataLoader
-
-class TestDataPipelineIntegration:
-    """Tests de integración del pipeline de datos."""
-
-    @pytest.fixture
-    def sample_data_file(self, tmp_path):
-        """Archivo de datos de prueba."""
-        data_file = tmp_path / "data.csv"
-        data_file.write_text("id,name,value\n1,item1,100\n2,item2,200\n")
-        return data_file
-
-    @pytest.fixture
-    def output_dir(self, tmp_path):
-        """Directorio de salida."""
-        output = tmp_path / "output"
-        output.mkdir()
-        return output
-
-    def test_pipeline_completo_end_to_end(self, sample_data_file, output_dir):
-        """Test del flujo completo: Extract → Transform → Load."""
-        # 1. Extract
-        extractor = DataExtractor()
-        raw_data = extractor.extract(sample_data_file)
-
-        assert len(raw_data) == 2
-        assert raw_data[0]['name'] == 'item1'
-
-        # 2. Transform
-        transformer = DataTransformer()
-        transformed_data = transformer.transform(raw_data)
-
-        assert len(transformed_data) == 2
-        assert transformed_data[0]['value_doubled'] == 200
-
-        # 3. Load
-        loader = DataLoader()
-        output_file = output_dir / "output.json"
-        loader.load(transformed_data, output_file)
-
-        # 4. Validar resultado final
-        assert output_file.exists()
-        import json
-        with open(output_file) as f:
-            loaded_data = json.load(f)
-
-        assert len(loaded_data) == 2
-        assert loaded_data[0]['value_doubled'] == 200
-
-    def test_pipeline_con_error_en_transform(self, sample_data_file, output_dir):
-        """Test de manejo de errores en pipeline."""
-        # Datos inválidos
-        bad_file = sample_data_file.parent / "bad.csv"
-        bad_file.write_text("id,name,value\n1,item1,invalid\n")
-
-        extractor = DataExtractor()
-        transformer = DataTransformer()
-
-        raw_data = extractor.extract(bad_file)
-
-        # Transform debe manejar error
-        with pytest.raises(ValueError, match="Invalid value"):
-            transformer.transform(raw_data)
-
-    def test_pipeline_con_multiples_archivos(self, tmp_path, output_dir):
-        """Test de procesamiento batch."""
-        # Crear múltiples archivos
-        files = []
-        for i in range(3):
-            f = tmp_path / f"data{i}.csv"
-            f.write_text(f"id,name,value\n{i},item{i},{i*100}\n")
-            files.append(f)
-
-        # Procesar todos
-        extractor = DataExtractor()
-        transformer = DataTransformer()
-        loader = DataLoader()
-
-        all_data = []
-        for file in files:
-            raw = extractor.extract(file)
-            transformed = transformer.transform(raw)
-            all_data.extend(transformed)
-
-        output_file = output_dir / "combined.json"
-        loader.load(all_data, output_file)
-
-        # Validar
-        import json
-        with open(output_file) as f:
-            loaded = json.load(f)
-
-        assert len(loaded) == 3
-```
-
----
-
-### 4. Ejecutar tests de integración
-
-**Comandos por stack:**
-
-**PyQt/MVC:**
 ```bash
-# Tests de integración específicos
-pytest tests/integration/ -v
-
-# Con coverage
-pytest tests/integration/ -v --cov=app --cov-report=term
-
-# Solo tests de integración (marcar con @pytest.mark.integration)
-pytest -m integration -v
+python .claude/scripts/validate-setup.py --edges {US_ID}
 ```
 
-**FastAPI:**
+Lee los archivos Python que lista el plan y muestra:
+
+- las **aristas propias** (`app/servicio.py → app/repositorio.py`): dependencias entre módulos del proyecto, de la US o ya existentes;
+- los **bordes externos** por archivo (terceros y módulos con efectos: `requests`, `sqlite3`, `time`, `os`…).
+
+Revisá cada arista contra las reglas de dependencia de la guía de diseño (sus comandos de verificación). Una arista prohibida es un **defecto de implementación**: reabrí la tarea (`- [ ] T{n}`) y volvé a la Fase 3. Si el script informa un archivo listado que no existe, también.
+
+---
+
+## Paso 5 — Diseñar los casos de integración
+
+Agregá la sección `## Integración` a `docs/plans/{US_ID}-test-design.md` con **una fila por arista propia**:
+
+| Arista | Camino feliz: qué se verifica | Falla del contrato | Bordes sustituidos | AC |
+|---|---|---|---|---|
+| `app/servicio.py` → `app/repositorio.py` | firma, tipos de entrada y salida, efecto observable | excepción que B declara en su contrato y A debe manejar | reloj | AC1 |
+
+- **Mínimo por arista:** un caso feliz y un caso de falla. La falla es una excepción declarada en el contrato de B, o una salida inválida o vacía de B. Si ninguna aplica, escribí `n/a — {motivo}`.
+- **Casos `pasa a Fase 5`** de la Fase 4: agregalos como filas. Si el caso ejercita un borde externo y no una arista propia, usá `{origen} → borde:{nombre}` y verificá que el origen maneja la falla del borde.
+- **Cobertura de componentes:** todo componente que el perfil ubica en integración (routers, repositorios con DB, vistas con `qtbot`) aparece en al menos una fila.
+
+---
+
+## Paso 6 — Escribir los tests
+
+Escribilos en las rutas que el perfil declara (Paso 3), usando `.claude/templates/testing/test-integration.py.tpl`: una clase por arista.
+
+- Los módulos propios, **reales**; sin dobles entre ellos.
+- Bordes externos: base de prueba para la DB, `tmp_path` para archivos, doble para red, terceros y reloj.
+- Qt: modo offscreen (`QT_QPA_PLATFORM=offscreen`); esperá señales con `qtbot.waitSignal`, nunca con `sleep`.
+- Cada test es independiente de los demás: sus fixtures crean y **limpian** lo que usan (base, archivos, hilos).
+- Determinísticos: sin orden implícito, sin dependencia de la hora ni de la red real.
+- Marcador `@pytest.mark.integration` (y los que el perfil defina).
+- Aserciones sobre resultados y efectos observables del contrato, no sobre atributos privados.
+
+---
+
+## Paso 7 🔴 — Ejecutar
+
 ```bash
-# Tests con base de datos de prueba
-pytest tests/integration/ -v
-
-# Con logs de SQL (debug)
-pytest tests/integration/ -v --log-cli-level=DEBUG
-
-# Paralelo (cuidado con DB)
-pytest tests/integration/ -v -n auto
+pytest tests/integration/ -q
+pytest -q
 ```
 
-**Generic Python:**
+Corré **dos veces seguidas**: el resultado debe ser idéntico. Un test que cambia entre corridas es inestable y se corrige antes de seguir. No se corre en paralelo cuando hay base de datos compartida. No hay umbral de cobertura en esta fase: la cobertura la mide la Fase 4.
+
+---
+
+## Paso 8 🔴 — Comprobar la tabla
+
 ```bash
-# Tests de integración
-pytest tests/integration/ -v
-
-# Con output detallado
-pytest tests/integration/ -v -s
-
-# Con coverage
-pytest tests/integration/ -v --cov={MODULE_NAME} --cov-report=html
+python .claude/scripts/validate-setup.py --edges {US_ID} --check
 ```
 
----
-
-### 5. Validar cobertura de flujos críticos
-
-**Checklist de validación:**
-
-- ✅ ¿Todos los flujos end-to-end del usuario están cubiertos?
-- ✅ ¿Se prueban casos de error en la integración?
-- ✅ ¿Se valida la comunicación entre componentes?
-- ✅ ¿Se testean dependencias externas (con mocks o test doubles)?
-- ✅ ¿Los tests son determinísticos (no flaky)?
-- ✅ ¿Los tests limpian sus recursos (DB, archivos)?
+Falla si alguna arista propia no tiene fila en `## Integración`. Corregí la tabla y volvé a ejecutarlo.
 
 ---
 
-## Diferencias con Tests Unitarios
+## Paso 9 🔴 — STOP — Presentar y obtener aprobación
 
-| Aspecto | Tests Unitarios | Tests de Integración |
-|---------|----------------|---------------------|
-| **Scope** | Un componente aislado | Múltiples componentes |
-| **Dependencias** | Totalmente mockeadas | Reales o parcialmente mockeadas |
-| **Velocidad** | Rápidos (ms) | Más lentos (segundos) |
-| **Objetivo** | Validar lógica interna | Validar interacción |
-| **Coverage** | Alto (>95%) | Flujos críticos |
+Presentá al usuario:
 
----
+- la sección `## Integración` completa;
+- el resultado de `pytest` (cantidad de tests de integración y de la suite);
+- las aristas con `n/a` y las que el Paso 4 marcó como prohibidas, si hay.
 
-## Estrategia de Mocking
+Pedí una de estas tres respuestas (vocabulario común, ver `conventions.md`):
 
-### ¿Qué mockear?
+- **[aprobar]** — se avanza.
+- **[ajustar {indicación}]** — modificá, repetí los Pasos 7 y 8, y volvé a presentar.
+- **[rechazar]** — preguntá el motivo y volvé al Paso 5, o a la Fase 3 si el problema está en la implementación.
 
-**Mockear siempre:**
-- ✅ APIs y servicios externos fuera del sistema (servicios de terceros, backends remotos)
-- ✅ Operaciones costosas o no determinísticas (envío de emails, tiempo, random)
-
-**Usar real o test double — no mock puro:**
-- ⚠️ Base de datos → usar test DB (SQLite en memoria u otra DB de prueba)
-- ⚠️ Filesystem → usar `tmp_path` de pytest
-- ⚠️ Componentes propios del sistema → integrarlos realmente (ese es el objetivo del test de integración)
-
-**Excepción válida:** se puede mockear un componente interno cuando su implementación aún no existe (Fase 3 incompleta) o cuando integrarlo correspondería a un nivel de test superior (ej. end-to-end). En ese caso, documentar la razón en el test.
-
----
-
+Cualquier otra respuesta no se interpreta: preguntá cuál de las tres opciones corresponde. Solo **[aprobar]** avanza.
 
 ---
 
 ## ✅ Checklist de Salida
 
-Antes de avanzar a Fase 6, confirmá que:
-- [ ] Todos los tests de integración pasan: `pytest tests/integration/ -v`
-- [ ] Tracking de Fase 5 cerrado
+- [ ] `validate-setup.py --edges {US_ID} --check` pasó sin errores.
+- [ ] `pytest tests/integration/ -q` y `pytest -q` pasan, y dos corridas seguidas dan el mismo resultado.
+- [ ] Cada arista propia tiene un caso feliz y uno de falla (o `n/a` con motivo).
+- [ ] Ningún test de integración sustituye un módulo propio por un doble.
+- [ ] El usuario respondió **[aprobar]**.
 
-## 🔴 Acción Requerida — Cerrar tracking
+Si algún ítem queda sin marcar, no cierres la fase.
+
+---
+
+## 🚫 Si un test falla — Protocolo de recuperación
+
+1. Leé el output completo del error; no asumas la causa.
+2. Identificá dónde está el problema:
+   - **Contrato roto entre módulos** (el llamador espera otra cosa que lo que el colaborador hace): decidí cuál de los dos tiene razón según el contrato del plan. Si es el código, reabrí la tarea (`- [ ] T{n}`) y volvé a la Fase 3; si es el contrato, volvé a la Fase 2.
+   - **Test mal escrito** (fixture que no limpia, borde mal sustituido): corregilo en esta fase.
+3. Volvé a ejecutar el Paso 7. No avances hasta que todo pase.
+4. Si tras 2 intentos de corrección sigue fallando, informá al usuario antes de continuar.
+
+---
+
+## Paso 10 🔴 — Cerrar tracking
 
 ```bash
 python .claude/tracking/tracker_cli.py end-phase 5
 ```
 
----
-
-## 🚫 Si esta fase falla — Protocolo de recuperación
-
-**Síntoma:** Uno o más tests de integración fallan.
-
-**Protocolo:**
-1. Leé el output completo del error
-2. Identificá el origen del fallo:
-   - **Problema de integración entre componentes** → revisá las interfaces y contratos en Fase 3
-   - **Componente individual roto** → volvé a Fase 3 a corregir la implementación, luego volvé a Fase 4 y 5
-   - **Test mal configurado** (fixture, mock incorrecto) → corregí el test en esta fase
-3. Re-ejecutá los tests de integración: `pytest tests/integration/ -v`
-4. No avances a Fase 6 hasta que **todos** los tests pasen
-5. Si después de 2 ciclos completos (ejecución → detección de no conformidad → corrección) los tests siguen fallando, informá al usuario antes de continuar
+Informá en una línea: `✅ Fase 5 completa: {N} aristas, {K} tests de integración`. Devolvé el control al orquestador (`skill.md`), que decide la próxima fase.
 
 ---
 
-## Resumen de la Fase
-
-Al finalizar esta fase:
-
-✅ Tests de integración para flujos críticos
-✅ Validación de comunicación entre componentes
-✅ Tests end-to-end del happy path y casos de error
-✅ Mocking apropiado de dependencias externas
-✅ Todos los tests de integración pasando
-✅ Confianza en que el sistema funciona como un todo
-
-**Próxima fase:** Fase 6 - Validación BDD
+**Fase anterior:** [Fase 4: Tests Unitarios](./phase-4-unit-tests.md)
+**Siguiente fase:** [Fase 6: Validación BDD](./phase-6-bdd-validation.md)

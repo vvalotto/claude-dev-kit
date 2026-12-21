@@ -68,7 +68,7 @@ Para cada método o función **no trivial** de cada tarea con contrato (los triv
 | `Clase.metodo` | `except RepoError` | repo doble que lanza `RepoError` | lanza `ServicioNoDisponible` | repo |
 
 4. **Rama inalcanzable** (código defensivo que ninguna entrada válida del contrato puede ejercer): no inventes un test artificial. Anotala como `inalcanzable — {motivo}` y avisale al usuario en el Paso 8: es señal de código muerto o de una partición que faltó. No uses `# pragma: no cover` sin aprobación explícita.
-5. Si el camino solo se puede ejercer con algo real, anotalo `pasa a Fase 5`.
+5. Si el camino solo se puede ejercer con algo real, anotalo `pasa a Fase 5` e indicá la arista `A → B` (o `A → borde:{nombre}` si es un recurso externo). La Fase 5 lo toma como fila de su tabla.
 
 ---
 
