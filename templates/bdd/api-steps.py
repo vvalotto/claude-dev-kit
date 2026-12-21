@@ -1,77 +1,65 @@
-# Template: Step Definitions BDD — específico para perfil fastapi-rest
-# Referencia estructural para implementar los steps de un .feature de API REST
-# en la Fase 6. No es código ejecutable — adaptar a los endpoints reales.
+# Template: Step Definitions BDD — perfil fastapi-rest
+# Estructura de referencia para los steps de un .feature de API REST en la Fase 6.
+# Copiar a tests/step_defs/test_{slug}_steps.py y completar; no se ejecuta tal cual.
 #
-# Variables disponibles:
-# - {FEATURE_FILE_PATH}: Ruta relativa al archivo .feature correspondiente
-# - {SCENARIO_N_NAME}: Nombre del escenario N (debe coincidir literal con el .feature)
-# - {APP_IMPORT_PATH}: Módulo donde vive la instancia FastAPI (ej. "main")
+# Reglas:
+# - El punto de entrada es la API HTTP: los steps llaman endpoints, no servicios ni repositorios.
+# - Los módulos propios son reales; base de datos de prueba y terceros sustituidos.
+# - Los Then verifican código HTTP y cuerpo de la respuesta, no tablas ni clases internas.
+#
+# Placeholders: {US_ID}, {slug}, {FEATURE_TITLE}, {APP_IMPORT_PATH} (módulo con la instancia FastAPI).
 
 """Step definitions para {FEATURE_TITLE} ({US_ID})."""
 
-import os
 import pytest
-from pytest_bdd import scenario, given, when, then, parsers
 from fastapi.testclient import TestClient
+from pytest_bdd import scenarios, given, when, then, parsers
+
 from {APP_IMPORT_PATH} import app
 
-
-FEATURE_FILE = os.path.join(os.path.dirname(__file__), "{FEATURE_FILE_PATH}")
-
-
-@scenario(FEATURE_FILE, "{SCENARIO_1_NAME}")
-def test_{scenario_1_slug}():
-    """Test para el escenario {SCENARIO_1_NAME}."""
+# Enlaza TODOS los escenarios del feature; no usar un @scenario por escenario.
+scenarios("../features/{US_ID}-{slug}.feature")
 
 
 @pytest.fixture
 def context():
-    """Estado compartido entre steps: última respuesta HTTP, ids creados, etc."""
+    """Estado compartido entre steps: última respuesta, ids creados, etc."""
     return {"response": None}
 
 
 @pytest.fixture
 def client():
-    """Cliente HTTP de test contra la app FastAPI."""
+    """Cliente HTTP contra la app, con la base de prueba del conftest y los terceros sustituidos."""
     with TestClient(app) as test_client:
         yield test_client
 
 
-@given("que la API está disponible", target_fixture="context")
-def api_available(client, context):
-    """Verifica que la API responde antes de ejecutar el escenario."""
-    response = client.get("/")
-    assert response.status_code == 200
-    return context
+@given("{precondición del escenario}")
+def dado_precondicion(client, context):
+    """Prepara el estado inicial llamando a la API (no escribiendo en la base)."""
 
 
-@when(parsers.re(r'se envía una petición (?P<method>GET|POST|PUT|DELETE) a "(?P<endpoint>[^"]+)"$'))
-def send_request(client, context, method, endpoint):
-    """Envía una petición HTTP sin body."""
+@when(parsers.re(r'se envía una petición (?P<method>GET|POST|PUT|PATCH|DELETE) a "(?P<endpoint>[^"]+)"$'))
+def peticion_sin_cuerpo(client, context, method, endpoint):
     context["response"] = client.request(method, endpoint)
 
 
-@when(parsers.re(r'se envía una petición (?P<method>POST|PUT) a "(?P<endpoint>[^"]+)" con:'))
-def send_request_with_body(client, context, method, endpoint, datatable):
-    """Envía una petición HTTP con body construido desde la tabla campo/valor."""
+@when(parsers.re(r'se envía una petición (?P<method>POST|PUT|PATCH) a "(?P<endpoint>[^"]+)" con:'))
+def peticion_con_cuerpo(client, context, method, endpoint, datatable):
+    """El cuerpo sale de la tabla campo/valor del escenario."""
     body = {row[0]: row[1] for row in datatable[1:]}
     context["response"] = client.request(method, endpoint, json=body)
 
 
 @then(parsers.parse("la respuesta tiene código de estado {status:d}"))
-def check_status_code(context, status):
-    """Verifica el código de estado HTTP de la respuesta."""
+def codigo_de_estado(context, status):
     assert context["response"].status_code == status
 
 
 @then(parsers.parse('el JSON de respuesta contiene "{field}" con valor "{value}"'))
-def check_json_field(context, field, value):
-    """Verifica que un campo del JSON de respuesta tenga el valor esperado."""
+def campo_del_json(context, field, value):
     data = context["response"].json()
     assert field in data
     assert str(data[field]) == value
 
-# Notas de implementación:
-# - Reemplazar {APP_IMPORT_PATH} por el módulo real donde se instancia FastAPI
-# - Usar parsers.re para capturar method/endpoint variables del Gherkin
-# - Cubrir también el JSON de error (ej. campo "detail") en escenarios negativos
+# Los escenarios negativos verifican también el cuerpo del error (por ejemplo el campo "detail").
