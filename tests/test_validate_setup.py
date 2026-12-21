@@ -1,5 +1,5 @@
 """
-Tests de scripts/validate-setup.py — modos --tools, --context, --feature y --plan (con --complete) y --edges.
+Tests de scripts/validate-setup.py — modos --tools, --context, --feature y --plan (con --complete), --edges y --bdd-results.
 
 Cubre: parse_frontmatter, validate_context_data, run_context_check,
 _profile_test_plugins y run_tools_check.
@@ -514,3 +514,136 @@ class TestEdges:
 
     def test_run_sin_plan(self, project):
         assert vs.run_edges_check(project, "US-099") == 1
+
+
+FEATURE_BDD = """Feature: Demo
+  Scenario: AC1 — Alta exitosa
+    Given un sistema
+    When se da de alta "x"
+    Then queda registrado
+
+  Scenario: AC2 — Nombre vacío rechazado
+    Given un sistema
+    When se da de alta ""
+    Then se rechaza
+"""
+
+
+def _junit(*cases):
+    body = ""
+    for name, status in cases:
+        inner = {"ok": "", "fail": "<failure message='x'/>", "skip": "<skipped/>", "err": "<error message='x'/>"}[status]
+        body += f'<testcase classname="tests.step_defs.t" name="{name}">{inner}</testcase>'
+    return f'<?xml version="1.0"?><testsuites><testsuite name="pytest">{body}</testsuite></testsuites>'
+
+
+class TestBddResults:
+    def test_todo_ok(self):
+        xml = _junit(("test_ac1__alta_exitosa", "ok"), ("test_ac2__nombre_vacío_rechazado", "ok"))
+        problems, n, passed = vs.validate_bdd_results(FEATURE_BDD, xml, criteria=2)
+        assert problems == [] and (n, passed) == (2, 2)
+
+    def test_escenario_no_ejecutado(self):
+        problems, _, _ = vs.validate_bdd_results(FEATURE_BDD, _junit(("test_ac1__alta_exitosa", "ok")), 2)
+        assert any("AC2" in p and "registra 0" in p for p in problems)
+        assert any("criterios sin escenario pasando" in p and "AC2" in p for p in problems)
+
+    def test_fallido_y_saltado(self):
+        xml = _junit(("test_ac1__alta_exitosa", "fail"), ("test_ac2__nombre_vacío_rechazado", "skip"))
+        problems, _, passed = vs.validate_bdd_results(FEATURE_BDD, xml, 2)
+        assert passed == 0
+        assert any(p.startswith("escenario fallido") for p in problems)
+        assert any(p.startswith("escenario saltado") for p in problems)
+
+    def test_error_cuenta_como_fallo(self):
+        xml = _junit(("test_ac1__alta_exitosa", "err"), ("test_ac2__x", "ok"))
+        problems, _, _ = vs.validate_bdd_results(FEATURE_BDD, xml, 2)
+        assert any(p.startswith("escenario fallido") for p in problems)
+
+    def test_ignora_tests_que_no_son_ac(self):
+        xml = _junit(("test_ac1__a", "ok"), ("test_ac2__b", "ok"), ("test_otro", "fail"))
+        problems, _, _ = vs.validate_bdd_results(FEATURE_BDD, xml, 2)
+        assert problems == []
+
+    def test_dos_escenarios_mismo_criterio(self):
+        feature = FEATURE_BDD + "\n  Scenario: AC2 — Otro caso\n    Given a\n    When b\n    Then c\n"
+        xml = _junit(("test_ac1__a", "ok"), ("test_ac2__b", "ok"))
+        problems, _, _ = vs.validate_bdd_results(feature, xml, 2)
+        assert any("AC2" in p and "declara 2" in p for p in problems)
+
+    def test_xml_invalido(self):
+        problems, _, _ = vs.validate_bdd_results(FEATURE_BDD, "no es xml", 2)
+        assert any("XML" in p for p in problems)
+
+    def test_run_ok_y_errores(self, project, capsys):
+        features = project / "tests" / "features"
+        features.mkdir(parents=True)
+        (features / "US-042-demo.feature").write_text(FEATURE_BDD, encoding="utf-8")
+        assert vs.run_bdd_check(project, "US-042", 2) == 1  # sin JUnit
+        reports = project / "reports"
+        reports.mkdir()
+        (reports / "bdd-results.xml").write_text(
+            _junit(("test_ac1__a", "ok"), ("test_ac2__b", "ok")), encoding="utf-8")
+        assert vs.run_bdd_check(project, "US-042", 2) == 0
+        assert "2 de 2" in capsys.readouterr().out
+
+    def test_run_sin_feature(self, project):
+        assert vs.run_bdd_check(project, "US-099", 1) == 1
+
+
+class TestCli:
+    """Humo de la línea de comandos: los tests anteriores no pasan por main()."""
+
+    def _run(self, project, *args):
+        import subprocess
+        import sys
+        return subprocess.run([sys.executable, str(SCRIPT), "--target", str(project), "--no-color", *args],
+                              capture_output=True, text=True)
+
+    def test_parser_sin_conflictos(self, project):
+        assert self._run(project, "--help").returncode == 0
+
+    def test_bdd_results_cli(self, project):
+        features = project / "tests" / "features"
+        features.mkdir(parents=True)
+        (features / "US-042-demo.feature").write_text(FEATURE_BDD, encoding="utf-8")
+        (project / "reports").mkdir()
+        (project / "reports" / "bdd-results.xml").write_text(
+            _junit(("test_ac1__a", "ok"), ("test_ac2__b", "ok")), encoding="utf-8")
+        result = self._run(project, "--bdd-results", "US-042", "--criteria", "2")
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    def test_edges_cli(self, project):
+        result = self._run(project, "--edges", "US-099")
+        assert result.returncode == 1
+
+    def test_plan_complete_cli(self, project):
+        (project / "docs" / "plans" / "US-042-plan.md").write_text(GOOD_PLAN, encoding="utf-8")
+        assert self._run(project, "--plan", "US-042", "--criteria", "2").returncode == 0
+        assert self._run(project, "--plan", "US-042", "--criteria", "2", "--complete").returncode == 1
+
+
+class TestManual:
+    def test_feature_criterio_manual_no_exige_escenario(self):
+        text = FEATURE_BDD  # cubre AC1 y AC2
+        problems, _, _ = vs.validate_feature_text(text, criteria=3)
+        assert any("AC3" in p for p in problems)
+        problems, _, _ = vs.validate_feature_text(text, criteria=3, manual=[3])
+        assert problems == []
+
+    def test_bdd_criterio_manual_no_exige_escenario_pasando(self):
+        xml = _junit(("test_ac1__a", "ok"), ("test_ac2__b", "ok"))
+        problems, _, _ = vs.validate_bdd_results(FEATURE_BDD, xml, criteria=3)
+        assert any("AC3" in p for p in problems)
+        problems, _, _ = vs.validate_bdd_results(FEATURE_BDD, xml, criteria=3, manual=[3])
+        assert problems == []
+
+    def test_cli_manual(self, project):
+        features = project / "tests" / "features"
+        features.mkdir(parents=True)
+        (features / "US-042-demo.feature").write_text(FEATURE_BDD, encoding="utf-8")
+        import subprocess
+        import sys
+        base = [sys.executable, str(SCRIPT), "--target", str(project), "--no-color", "--feature", "US-042", "--criteria", "3"]
+        assert subprocess.run(base, capture_output=True, text=True).returncode == 1
+        assert subprocess.run(base + ["--manual", "3"], capture_output=True, text=True).returncode == 0

@@ -755,9 +755,10 @@ SCENARIO_RE = re.compile(r"^Scenario(?: Outline)?:\s*(.*)$")
 AC_NAME_RE = re.compile(r"^AC(\d+)\s+[—–-]\s+\S")
 
 
-def validate_feature_text(text: str, criteria: int = None) -> Tuple[List[str], int, int]:
+def validate_feature_text(text: str, criteria: int = None, manual: List[int] = None) -> Tuple[List[str], int, int]:
     """Validar el contenido de un .feature.
 
+    `manual` lista criterios que se verifican a mano (solo JavaScript): no exigen escenario.
     Returns (problemas, cantidad_de_escenarios, cantidad_de_criterios_cubiertos).
     """
     problems: List[str] = []
@@ -831,7 +832,7 @@ def validate_feature_text(text: str, criteria: int = None) -> Tuple[List[str], i
             problems.append(f"{label}: falta {', '.join(missing)}")
 
     expected = criteria if criteria is not None else (max(covered) if covered else 0)
-    gaps = [n for n in range(1, expected + 1) if n not in covered]
+    gaps = [n for n in range(1, expected + 1) if n not in covered and n not in (manual or [])]
     if gaps:
         problems.append("criterios sin escenario: " + ", ".join(f"AC{n}" for n in gaps))
     if criteria is not None:
@@ -842,7 +843,7 @@ def validate_feature_text(text: str, criteria: int = None) -> Tuple[List[str], i
     return problems, len(scenarios), len(covered)
 
 
-def run_feature_check(target: Path, us_id: str, criteria: int = None) -> int:
+def run_feature_check(target: Path, us_id: str, criteria: int = None, manual: List[int] = None) -> int:
     """Validar tests/features/{us_id}-*.feature. Returns 0 si es válido, 1 si no."""
     print(f"\n{Colors.BOLD}Feature de {us_id}{Colors.NC}\n")
     files = sorted((target / "tests" / "features").glob(f"{us_id}-*.feature"))
@@ -851,7 +852,7 @@ def run_feature_check(target: Path, us_id: str, criteria: int = None) -> int:
         _line("error", f"tests/features/{us_id}-*.feature", detail)
         return 1
     problems, n_scenarios, n_criteria = validate_feature_text(
-        files[0].read_text(encoding="utf-8"), criteria)
+        files[0].read_text(encoding="utf-8"), criteria, manual)
     if problems:
         for problem in problems:
             _line("error", problem)
@@ -1008,6 +1009,91 @@ def run_plan_check(target: Path, us_id: str, criteria: int = None, complete: boo
     if complete:
         detail += ", todas implementadas"
     _line("ok", path.name, detail)
+    return 0
+
+
+# --- Resultados BDD (Fase 6) -------------------------------------------------
+
+BDD_TEST_RE = re.compile(r"^test_ac(\d+)(?:_|$)", re.IGNORECASE)
+
+
+def validate_bdd_results(feature_text: str, junit_text: str, criteria: int = None,
+                         manual: List[int] = None) -> Tuple[List[str], int, int]:
+    """Cruzar los escenarios del .feature con el JUnit de la ejecución.
+
+    pytest-bdd nombra cada test `test_ac{n}_...` a partir de `Scenario: AC{n} — ...`. Un escenario
+    que pytest nunca ejecutó no falla: simplemente no aparece, y esta función lo detecta.
+
+    Returns (problemas, escenarios_del_feature, escenarios_ejecutados_y_pasando).
+    """
+    import xml.etree.ElementTree as ET
+
+    problems: List[str] = []
+    declared: Dict[int, int] = {}
+    for raw in feature_text.splitlines():
+        match = SCENARIO_RE.match(raw.strip())
+        if match:
+            ac = AC_NAME_RE.match(match.group(1).strip())
+            if ac:
+                declared[int(ac.group(1))] = declared.get(int(ac.group(1)), 0) + 1
+
+    try:
+        root = ET.fromstring(junit_text)
+    except ET.ParseError as error:
+        return [f"el JUnit no es un XML válido: {error}"], sum(declared.values()), 0
+
+    executed: Dict[int, int] = {}
+    passed: Dict[int, int] = {}
+    failed: List[str] = []
+    skipped: List[str] = []
+    for case in root.iter("testcase"):
+        name = case.get("name", "")
+        match = BDD_TEST_RE.match(name)
+        if not match:
+            continue
+        ac = int(match.group(1))
+        executed[ac] = executed.get(ac, 0) + 1
+        if case.find("failure") is not None or case.find("error") is not None:
+            failed.append(name)
+        elif case.find("skipped") is not None:
+            skipped.append(name)
+        else:
+            passed[ac] = passed.get(ac, 0) + 1
+
+    for ac in sorted(declared):
+        if executed.get(ac, 0) < declared[ac]:
+            problems.append(f"AC{ac}: el feature declara {declared[ac]} escenario(s) y el JUnit registra "
+                            f"{executed.get(ac, 0)} (falta `scenarios(...)` o el escenario no se ejecutó)")
+    problems += [f"escenario fallido: {name}" for name in failed]
+    problems += [f"escenario saltado: {name}" for name in skipped]
+
+    expected = criteria if criteria is not None else (max(declared) if declared else 0)
+    gaps = [n for n in range(1, expected + 1) if passed.get(n, 0) == 0 and n not in (manual or [])]
+    if gaps:
+        problems.append("criterios sin escenario pasando: " + ", ".join(f"AC{n}" for n in gaps))
+    return problems, sum(declared.values()), sum(passed.values())
+
+
+def run_bdd_check(target: Path, us_id: str, criteria: int = None, junit: str = "reports/bdd-results.xml",
+                  manual: List[int] = None) -> int:
+    """Validar que los escenarios de tests/features/{us_id}-*.feature se ejecutaron y pasaron."""
+    print(f"\n{Colors.BOLD}Resultados BDD de {us_id}{Colors.NC}\n")
+    features = sorted((target / "tests" / "features").glob(f"{us_id}-*.feature"))
+    if len(features) != 1:
+        _line("error", f"tests/features/{us_id}-*.feature", f"se esperaba 1 archivo y hay {len(features)}")
+        return 1
+    junit_path = Path(junit) if Path(junit).is_absolute() else target / junit
+    if not junit_path.exists():
+        _line("error", str(junit_path), "no existe: ejecutá pytest con --junit-xml")
+        return 1
+    problems, n_scenarios, n_passed = validate_bdd_results(
+        features[0].read_text(encoding="utf-8"), junit_path.read_text(encoding="utf-8"), criteria, manual)
+    if problems:
+        for problem in problems:
+            _line("error", problem)
+        print(f"\n{Colors.RED}{len(problems)} problema(s) en los resultados BDD.{Colors.NC}")
+        return 1
+    _line("ok", features[0].name, f"{n_passed} de {n_scenarios} escenario(s) ejecutados y pasando")
     return 0
 
 
@@ -1255,7 +1341,7 @@ Exit codes:
         '--criteria',
         type=int,
         default=None,
-        help='Con --feature o --plan: cantidad de criterios de aceptación de la HU'
+        help='Con --feature, --plan o --bdd-results: cantidad de criterios de aceptación de la HU'
     )
 
     parser.add_argument(
@@ -1269,6 +1355,26 @@ Exit codes:
         '--complete',
         action='store_true',
         help='Con --plan: exigir además todas las tareas [x] y sus archivos existentes (cierre de Fase 3)'
+    )
+
+    parser.add_argument(
+        '--manual',
+        default='',
+        help='Con --feature o --bdd-results: criterios de verificación manual (solo JavaScript), '
+             'por ejemplo "3,5". No exigen escenario'
+    )
+
+    parser.add_argument(
+        '--bdd-results',
+        metavar='US_ID',
+        default=None,
+        help='Cruzar tests/features/<US_ID>-*.feature con el JUnit de la ejecución (Fase 6)'
+    )
+
+    parser.add_argument(
+        '--junit',
+        default='reports/bdd-results.xml',
+        help='Con --bdd-results: ruta del JUnit XML (default: reports/bdd-results.xml)'
     )
 
     parser.add_argument(
@@ -1291,18 +1397,21 @@ Exit codes:
         Colors.disable()
 
     # Modos del pipeline /implement-us: reemplazan la validación de instalación
-    if args.tools or args.context or args.feature or args.plan or args.edges:
+    if args.tools or args.context or args.feature or args.plan or args.edges or args.bdd_results:
+        manual = [int(n) for n in re.findall(r"\d+", args.manual)]
         exit_codes = []
         if args.tools:
             exit_codes.append(run_tools_check(args.target, args.bdd, args.profile))
         if args.context:
             exit_codes.append(run_context_check(args.target, args.context))
         if args.feature:
-            exit_codes.append(run_feature_check(args.target, args.feature, args.criteria))
+            exit_codes.append(run_feature_check(args.target, args.feature, args.criteria, manual))
         if args.plan:
             exit_codes.append(run_plan_check(args.target, args.plan, args.criteria, args.complete))
         if args.edges:
             exit_codes.append(run_edges_check(args.target, args.edges, args.check))
+        if args.bdd_results:
+            exit_codes.append(run_bdd_check(args.target, args.bdd_results, args.criteria, args.junit, manual))
         sys.exit(1 if any(exit_codes) else 0)
 
     try:
