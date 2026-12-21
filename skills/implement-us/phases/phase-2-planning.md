@@ -51,7 +51,8 @@ python .claude/tracking/tracker_cli.py start-phase 2 "Generación del Plan de Im
 3. Leé `component_structure` del perfil activo (`.claude/skills/implement-us/customizations/{profile}.json`). De ahí salen los componentes posibles, sus archivos y sus rutas (`base_path`).
 4. Si `architecture_doc` no es `none`, leelo: sus convenciones tienen prioridad sobre el perfil.
 5. Si `architecture_match` es `false`, avisalo en el plan: el perfil no coincide con el código real, y los componentes se definen según el patrón del proyecto.
-6. **Perfiles BC-first** (`bc_feature`): `implementation_order` es el orden obligatorio. Incluí solo los componentes de esa lista que la US necesita, respetando el orden.
+6. **Contrato.** Para cada componente, derivá sus firmas públicas a partir de los criterios (AC), de las reglas de la guía de diseño del perfil (`design_guide`) y del `architecture_doc`. No inventes clases base ni rutas de import: si el proyecto ya tiene una clase base, usala.
+7. **Perfiles BC-first** (`bc_feature`): `implementation_order` es el orden obligatorio. Incluí solo los componentes de esa lista que la US necesita, respetando el orden.
 
 ---
 
@@ -76,7 +77,8 @@ Escribí `docs/plans/{US_ID}-plan.md` usando `.claude/templates/planning/impleme
 
 **Reglas del plan:**
 
-- **Una tarea = un componente.** Cada tarea lleva un único checkbox con el formato `- [ ] T{n} — {Componente} ({tipo})`; los archivos van debajo como subitems **sin** checkbox, con su responsabilidad y la línea `Cubre: AC1, AC2`. La Fase 3 marca el checkbox al terminar la tarea y usa `T{n}` para identificarla.
+- **Una tarea = un componente.** Cada tarea lleva un único checkbox con el formato `- [ ] T{n} — {Componente} ({tipo})`; los archivos van debajo como subitems **sin** checkbox, con su responsabilidad, el `Contrato:` y la línea `Cubre: AC1, AC2`. La Fase 3 marca el checkbox al terminar la tarea y usa `T{n}` para identificarla.
+- **Contrato.** Cada tarea lleva `Contrato:` con las firmas públicas como subitems (nombre, parámetros con tipo, retorno y, tras un guion largo, excepciones y precondiciones relevantes). Si el componente no tiene API propia (cableado, templates, CSS, JavaScript), escribí `Contrato: ninguno — {motivo}`; no puede quedar vacío. En la Fase 3 los tests de caja negra se diseñan a partir de este contrato, antes de implementar.
 - **Trazabilidad.** La matriz `ACn → tareas` incluye todos los criterios. Un criterio sin tarea significa que el plan está incompleto.
 - **Orden.** Primero las tareas que no dependen de otras (modelo/schema antes que controlador/router). En perfiles BC-first, el `implementation_order` del perfil: cada tarea solo requiere que su dependencia exista e importe, no que esté testeada.
 - **Integración.** Es la última tarea (conexión con los elementos existentes que el Paso 4 marcó como `modificar`).
@@ -95,6 +97,7 @@ Comprueba que:
 - existe `docs/plans/{US_ID}-plan.md`;
 - no quedaron placeholders sin completar (`{COMPONENT_1_NAME}`, `{US_ID}`, etc.);
 - hay al menos una tarea con el formato `- [ ] T{n} — …`, con numeración consecutiva;
+- cada tarea declara `Contrato:` con firmas como subitems o `ninguno — motivo`;
 - cada `AC1…AC{M}` aparece en el `Cubre:` de al menos una tarea;
 - ninguna tarea cita un criterio inexistente.
 
@@ -108,6 +111,7 @@ Presentá:
 
 - la ruta del plan;
 - la matriz `ACn → tareas`;
+- el contrato de cada tarea (las firmas que la Fase 3 testeará y luego implementará);
 - la lista de tareas en su orden de ejecución;
 - los elementos `⚠ bloqueante`, si hay;
 - el resultado del Paso 6.
@@ -127,6 +131,7 @@ Cualquier otra respuesta no se interpreta: preguntá cuál de las tres opciones 
 - [ ] `docs/plans/{US_ID}-plan.md` existe en disco.
 - [ ] `validate-setup.py --plan {US_ID} --criteria {M}` pasó sin errores.
 - [ ] Todos los criterios `AC1…AC{M}` están cubiertos por al menos una tarea.
+- [ ] Cada tarea tiene su `Contrato:` y el usuario lo aprobó junto con el plan.
 - [ ] El usuario respondió **[aprobar]**.
 
 Si algún ítem queda sin marcar, no cierres la fase.
