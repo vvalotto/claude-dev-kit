@@ -1,5 +1,5 @@
 """
-Tests de scripts/validate-setup.py — modos --tools, --context, --feature y --plan (con --complete).
+Tests de scripts/validate-setup.py — modos --tools, --context, --feature y --plan (con --complete) y --edges.
 
 Cubre: parse_frontmatter, validate_context_data, run_context_check,
 _profile_test_plugins y run_tools_check.
@@ -425,3 +425,92 @@ class TestPlanContrato:
             (project / rel).write_text("# ok")
         plan = GOOD_PLAN.replace("- [ ] T1", "- [x] T1")
         assert vs.validate_plan_complete(plan, project) == []
+
+
+class TestEdges:
+    PLAN = """## Tareas
+
+- [x] T1 — Modelo (modelo)
+  - `app/modelo.py`: dataclass
+  - Contrato: ninguno — sin API
+  - Cubre: AC1
+- [x] T2 — Servicio (service)
+  - `app/servicio.py`: lógica
+  - Contrato:
+    - `Servicio.alta() -> None`
+  - Cubre: AC1
+- [x] T3 — Controlador (controlador)
+  - `app/controlador.py`: mediador
+  - Contrato: ninguno — sin API
+  - Cubre: AC1
+"""
+
+    def _build(self, project):
+        app = project / "app"
+        app.mkdir()
+        (app / "__init__.py").write_text("")
+        (app / "modelo.py").write_text("import json\nimport time\n")
+        (app / "servicio.py").write_text("from app.modelo import Modelo\nimport requests\n")
+        (app / "controlador.py").write_text("from . import servicio\nfrom app.servicio import Servicio\nimport os\n")
+        (project / "docs" / "plans" / "US-042-plan.md").write_text(self.PLAN, encoding="utf-8")
+
+    def test_plan_python_files_ignora_contrato(self):
+        assert vs.plan_python_files(self.PLAN) == ["app/modelo.py", "app/servicio.py", "app/controlador.py"]
+
+    def test_aristas_y_bordes(self, project):
+        self._build(project)
+        files = vs.plan_python_files(self.PLAN)
+        edges, borders, missing = vs.collect_edges(project, files)
+        assert missing == []
+        assert ("app/servicio.py", "app/modelo.py") in edges
+        assert ("app/controlador.py", "app/servicio.py") in edges
+        assert len(edges) == 2  # sin duplicados (import relativo + absoluto al mismo archivo)
+        assert borders["app/modelo.py"] == ["time"]
+        assert borders["app/servicio.py"] == ["requests"]
+        assert borders["app/controlador.py"] == ["os"]
+
+    def test_archivo_inexistente(self, project):
+        self._build(project)
+        (project / "app" / "modelo.py").unlink()
+        _, _, missing = vs.collect_edges(project, vs.plan_python_files(self.PLAN))
+        assert missing == ["app/modelo.py"]
+
+    def test_layout_src(self, project):
+        src = project / "src" / "bc"
+        src.mkdir(parents=True)
+        (src / "a.py").write_text("from bc.b import Cosa\n")
+        (src / "b.py").write_text("")
+        edges, _, _ = vs.collect_edges(project, ["src/bc/a.py", "src/bc/b.py"])
+        assert edges == [("src/bc/a.py", "src/bc/b.py")]
+
+    def test_seccion_integracion(self):
+        text = "## T1 — A\nx\n## Integración\n| `a.py` → `b.py` | ok |\n## T2 — B\ny\n"
+        assert "a.py" in vs.integration_section(text)
+        assert "T2" not in vs.integration_section(text)
+        assert vs.integration_section("## T1\n") == ""
+
+    def test_aristas_faltantes(self):
+        section = "| `app/servicio.py` → `app/modelo.py` | feliz |\n"
+        edges = [("app/servicio.py", "app/modelo.py"), ("app/controlador.py", "app/servicio.py")]
+        assert vs.missing_edges(edges, section) == [("app/controlador.py", "app/servicio.py")]
+
+    def test_run_sin_check(self, project):
+        self._build(project)
+        assert vs.run_edges_check(project, "US-042") == 0
+
+    def test_run_check_falla_sin_diseno(self, project):
+        self._build(project)
+        assert vs.run_edges_check(project, "US-042", check=True) == 1
+
+    def test_run_check_ok_y_falla(self, project):
+        self._build(project)
+        design = project / "docs" / "plans" / "US-042-test-design.md"
+        design.write_text("## Integración\n| `app/servicio.py` → `app/modelo.py` | x |\n", encoding="utf-8")
+        assert vs.run_edges_check(project, "US-042", check=True) == 1
+        design.write_text(
+            "## Integración\n| `app/servicio.py` → `app/modelo.py` | x |\n"
+            "| `app/controlador.py` → `app/servicio.py` | y |\n", encoding="utf-8")
+        assert vs.run_edges_check(project, "US-042", check=True) == 0
+
+    def test_run_sin_plan(self, project):
+        assert vs.run_edges_check(project, "US-099") == 1

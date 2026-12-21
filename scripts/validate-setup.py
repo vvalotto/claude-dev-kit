@@ -40,7 +40,7 @@ import argparse
 import importlib.metadata
 import importlib.util
 from pathlib import Path
-from typing import List, Tuple, Dict, Any
+from typing import List, Tuple, Dict, Any, Optional
 from dataclasses import dataclass, field
 
 
@@ -1011,6 +1011,165 @@ def run_plan_check(target: Path, us_id: str, criteria: int = None, complete: boo
     return 0
 
 
+# --- Aristas de dependencia entre módulos (Fase 5) ---------------------------
+
+# Módulos de la biblioteca estándar con efectos: se tratan como borde externo.
+EFFECTFUL_STDLIB = {
+    "time", "datetime", "random", "secrets", "socket", "ssl", "subprocess", "shutil", "tempfile",
+    "sqlite3", "urllib", "http", "smtplib", "ftplib", "asyncio", "threading", "multiprocessing",
+    "os", "pathlib",
+}
+
+
+def plan_python_files(text: str) -> List[str]:
+    """Rutas .py listadas como subitems con backticks en las tareas del plan (sin el contrato)."""
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    files: List[str] = []
+    contract_indent = None
+    in_task = False
+    for raw in text.splitlines():
+        if re.match(r"^- \[[ xX]\] T\d+ — ", raw):
+            in_task, contract_indent = True, None
+            continue
+        if not in_task:
+            continue
+        contract = CONTRACT_RE.match(raw)
+        if contract:
+            contract_indent = len(contract.group(1))
+            continue
+        if contract_indent is not None:
+            item = re.match(r"^(\s+)- \S", raw)
+            if item and len(item.group(1)) > contract_indent:
+                continue
+            contract_indent = None
+        item = FILE_ITEM_RE.match(raw)
+        if item and item.group(1).strip().endswith(".py"):
+            rel = item.group(1).strip()
+            if rel not in files:
+                files.append(rel)
+    return files
+
+
+def _resolve_project_module(target: Path, dotted: str) -> Optional[str]:
+    """Ruta relativa (con /) del archivo del proyecto que implementa el módulo, o None."""
+    parts = dotted.split(".")
+    for base in ("", "src/"):
+        as_module = target / (base + "/".join(parts) + ".py")
+        as_package = target / (base + "/".join(parts)) / "__init__.py"
+        for candidate in (as_module, as_package):
+            if candidate.is_file():
+                return candidate.relative_to(target).as_posix()
+    return None
+
+
+def _file_package(rel: str) -> List[str]:
+    """Paquete (lista de partes) de un archivo, sin el prefijo src/."""
+    parts = rel[:-3].split("/")
+    if parts and parts[0] == "src":
+        parts = parts[1:]
+    return parts[:-1]
+
+
+def collect_edges(target: Path, files: List[str]) -> Tuple[List[Tuple[str, str]], Dict[str, List[str]], List[str]]:
+    """Aristas de dependencia de los archivos del plan.
+
+    Returns (aristas propias [(origen, destino)], bordes externos por archivo, archivos inexistentes).
+    """
+    import ast
+    stdlib = getattr(sys, "stdlib_module_names", set())
+    edges: List[Tuple[str, str]] = []
+    borders: Dict[str, List[str]] = {}
+    missing: List[str] = []
+    for rel in files:
+        path = target / rel
+        if not path.is_file():
+            missing.append(rel)
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
+        package = _file_package(rel)
+        found: List[Tuple[str, Optional[str]]] = []  # (módulo dotted, nombre importado)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                found += [(alias.name, None) for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                if node.level:
+                    base = package[: len(package) - (node.level - 1)] if node.level > 1 else package
+                    module = ".".join(base + ([node.module] if node.module else []))
+                else:
+                    module = node.module or ""
+                found += [(module, alias.name) for alias in node.names]
+        for module, name in found:
+            destination = None
+            if name:
+                destination = _resolve_project_module(target, f"{module}.{name}" if module else name)
+            if destination is None and module:
+                destination = _resolve_project_module(target, module)
+            if destination is not None:
+                if destination != rel and (rel, destination) not in edges:
+                    edges.append((rel, destination))
+                continue
+            root = module.split(".")[0] if module else ""
+            if not root:
+                continue
+            if root in stdlib and root not in EFFECTFUL_STDLIB:
+                continue
+            borders.setdefault(rel, [])
+            if root not in borders[rel]:
+                borders[rel].append(root)
+    return edges, borders, missing
+
+
+def integration_section(text: str) -> str:
+    """Contenido de la sección '## Integración' de test-design.md ('' si no existe)."""
+    match = re.search(r"^## Integraci[oó]n\s*$(.*?)(?=^## |\Z)", text, flags=re.MULTILINE | re.DOTALL)
+    return match.group(1) if match else ""
+
+
+def missing_edges(edges: List[Tuple[str, str]], section: str) -> List[Tuple[str, str]]:
+    """Aristas que no aparecen (origen y destino en la misma línea) en la sección."""
+    lines = section.splitlines()
+    return [(a, b) for a, b in edges if not any(a in line and b in line for line in lines)]
+
+
+def run_edges_check(target: Path, us_id: str, check: bool = False) -> int:
+    """Listar las aristas de dependencia de la US; con check, exigirlas en test-design.md."""
+    plan = target / "docs" / "plans" / f"{us_id}-plan.md"
+    print(f"\n{Colors.BOLD}Aristas de dependencia de {us_id}{Colors.NC}\n")
+    if not plan.exists():
+        _line("error", str(plan), "no existe")
+        return 1
+    files = plan_python_files(plan.read_text(encoding="utf-8"))
+    if not files:
+        _line("error", plan.name, "el plan no lista archivos .py")
+        return 1
+    edges, borders, missing = collect_edges(target, files)
+    for rel in missing:
+        _line("error", rel, "listado en el plan pero no existe")
+    for origin, destination in edges:
+        _line("ok", f"{origin} → {destination}")
+    for rel, names in borders.items():
+        _line("warn", f"{rel}: borde externo", ", ".join(names))
+    if not edges:
+        _line("warn", "sin aristas propias", "los archivos del plan no se importan entre sí ni usan otros módulos del proyecto")
+    problems = len(missing)
+    if check:
+        design = target / "docs" / "plans" / f"{us_id}-test-design.md"
+        if not design.exists():
+            _line("error", str(design), "no existe")
+            return 1
+        section = integration_section(design.read_text(encoding="utf-8"))
+        if not section.strip():
+            _line("error", design.name, "falta la sección '## Integración'")
+            return 1
+        for origin, destination in missing_edges(edges, section):
+            _line("error", f"{origin} → {destination}", "sin fila en '## Integración'")
+            problems += 1
+    if problems:
+        print(f"\n{Colors.RED}{problems} problema(s).{Colors.NC}")
+        return 1
+    return 0
+
+
 # =============================================================================
 # FUNCIÓN PRINCIPAL
 # =============================================================================
@@ -1112,6 +1271,19 @@ Exit codes:
         help='Con --plan: exigir además todas las tareas [x] y sus archivos existentes (cierre de Fase 3)'
     )
 
+    parser.add_argument(
+        '--edges',
+        metavar='US_ID',
+        default=None,
+        help='Listar las aristas de dependencia entre módulos de docs/plans/<US_ID>-plan.md (Fase 5)'
+    )
+
+    parser.add_argument(
+        '--check',
+        action='store_true',
+        help='Con --edges: exigir una fila por arista en la sección "## Integración" de <US_ID>-test-design.md'
+    )
+
     args = parser.parse_args()
 
     # Deshabilitar colores si se solicita
@@ -1119,7 +1291,7 @@ Exit codes:
         Colors.disable()
 
     # Modos del pipeline /implement-us: reemplazan la validación de instalación
-    if args.tools or args.context or args.feature or args.plan:
+    if args.tools or args.context or args.feature or args.plan or args.edges:
         exit_codes = []
         if args.tools:
             exit_codes.append(run_tools_check(args.target, args.bdd, args.profile))
@@ -1129,6 +1301,8 @@ Exit codes:
             exit_codes.append(run_feature_check(args.target, args.feature, args.criteria))
         if args.plan:
             exit_codes.append(run_plan_check(args.target, args.plan, args.criteria, args.complete))
+        if args.edges:
+            exit_codes.append(run_edges_check(args.target, args.edges, args.check))
         sys.exit(1 if any(exit_codes) else 0)
 
     try:
