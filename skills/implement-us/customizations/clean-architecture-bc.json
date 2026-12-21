@@ -185,6 +185,48 @@
     }
   },
 
+  "_comment_test_framework": "Tests: unitarios aislados (dobles de puertos) en las capas internas; integración para lo que toca infraestructura. Los componentes triviales no llevan test unitario.",
+  "test_framework_config": {
+    "runner": "pytest",
+    "plugins": [
+      "pytest-cov",
+      "pytest-bdd"
+    ],
+    "fixtures_path": "tests/conftest.py",
+    "test_structure": {
+      "unit_tests": {
+        "path": "tests/unit/{bc}/",
+        "scope": [
+          "src/{bc}/entities/",
+          "src/{bc}/use_cases/",
+          "src/{bc}/interface_adapters/"
+        ],
+        "isolation": "Los puertos se sustituyen por dobles (unittest.mock o fakes en memoria); sin base de datos, red ni framework web",
+        "markers": [
+          "unit"
+        ]
+      },
+      "integration_tests": {
+        "path": "tests/integration/{bc}/",
+        "scope": [
+          "src/{bc}/frameworks/"
+        ],
+        "markers": [
+          "integration"
+        ]
+      }
+    },
+    "markers": {
+      "unit": "Tests unitarios aislados de entities, use_cases e interface_adapters",
+      "integration": "Tests de frameworks (repositorios con DB, router)",
+      "bdd": "Tests BDD (pytest-bdd)"
+    },
+    "unit_coverage_scope": "src/{bc}/entities/ + src/{bc}/use_cases/",
+    "trivial_pieces": [
+      "port"
+    ]
+  },
+
   "_comment_quality_gates": "Valores SUGERIDOS: el umbral vigente vive en pyproject.toml del proyecto (se confirma en Fase 0). CodeGuard no depende del perfil: se detecta en el entorno.",
 
   "quality_gates": {
