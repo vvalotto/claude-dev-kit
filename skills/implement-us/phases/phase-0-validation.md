@@ -135,7 +135,7 @@ Esta decisión se toma **una sola vez por proyecto**: en las US siguientes los u
 
 ### 3.3 Configurar pytest
 
-Asegurate de que `pyproject.toml` tenga:
+Asegurate de que `pyproject.toml` tenga (`branch = true` porque la Fase 4 mide cobertura de ramas):
 
 ```toml
 [tool.pytest.ini_options]
@@ -145,6 +145,10 @@ markers = [
   "integration: tests de integración",
   "bdd: escenarios BDD",
 ]
+```
+
+[tool.coverage.run]
+branch = true
 ```
 
 > `testpaths = ["tests"]` es intencional: abarca los tests unitarios, de integración y los `step_defs/` BDD (Fases 4 a 7). No lo restrinjas a un subdirectorio o quedarían afuera los tests BDD.
