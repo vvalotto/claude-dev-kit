@@ -50,6 +50,8 @@ python .claude/tracking/tracker_cli.py start-phase 1 "Generación de Escenarios 
 1. Al menos **1 escenario** que verifique exactamente lo que el criterio afirma.
 2. Si el criterio menciona un error, un límite o un estado alternativo, **1 escenario más** por cada uno.
 
+**Criterios solo-JavaScript.** Si un criterio solo se puede verificar en el navegador (comportamiento de JavaScript sin servidor), pytest no puede ejecutarlo: **no escribas un escenario**. Registralo en la sección `## Verificación manual` de `docs/plans/{US_ID}-test-design.md` (creá el archivo si no existe) con una fila `ACn | motivo | cómo verificarlo a mano`, y avisale al usuario. La Fase 6 le pide que lo confirme. En el Paso 6, pasalo con `--manual` (por ejemplo `--manual 3,5`).
+
 **Nombre.** `Scenario: AC1 — {comportamiento}`. Sin tags (`@US-…`): pytest-bdd los convierte en marks y falla con `--strict-markers`.
 
 **Vocabulario.** Si `bdd_config.step_patterns` existe, usá esas frases. Ante pasos repetidos entre escenarios, reutilizá exactamente la misma redacción.
@@ -93,7 +95,7 @@ ls tests/features/{US_ID}-*.feature 2>/dev/null
 ## Paso 6 🔴 — Validar el archivo
 
 ```bash
-python .claude/scripts/validate-setup.py --feature {US_ID} --criteria {M}
+python .claude/scripts/validate-setup.py --feature {US_ID} --criteria {M}            # agregá --manual {N,…} solo si hay criterios de verificación manual
 ```
 
 `{M}` es la cantidad de criterios `AC` numerados en el Paso 3. El script comprueba que:
@@ -101,7 +103,7 @@ python .claude/scripts/validate-setup.py --feature {US_ID} --criteria {M}
 - existe exactamente un `tests/features/{US_ID}-*.feature`;
 - no hay `# language:` ni keywords en español;
 - cada escenario tiene `When` y `Then`, y `Given` (propio o del `Background`);
-- cada criterio `AC1…AC{M}` tiene al menos un escenario `AC{n} — …` y no hay escenarios para criterios inexistentes;
+- cada criterio `AC1…AC{M}` (salvo los de `--manual`) tiene al menos un escenario `AC{n} — …` y no hay escenarios para criterios inexistentes;
 - no hay tags `@US-…`.
 
 Si falla, corregí el archivo y volvé a ejecutarlo. No avances al Paso 7 hasta que pase.
