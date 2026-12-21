@@ -1036,7 +1036,6 @@
     "manual_testing_specifics": "### Pruebas de Navegación\n\n- [x] Todas las páginas accesibles\n- [x] Formularios validan correctamente\n- [x] Mensajes flash se muestran\n- [x] Redirecciones funcionan\n\n### Pruebas de UI\n\n- [x] CSS y assets cargan correctamente\n- [x] Responsive design validado en móvil\n- [x] JavaScript funciona (si aplica)",
     "test_imports": "from flask import url_for\nfrom unittest.mock import Mock, patch\nfrom dataclasses import replace",
     "test_signals_class": "",
-    "test_integration_class": "class TestIntegracion:\n    \"\"\"Tests de integración de vistas.\"\"\"\n\n    @pytest.fixture\n    def client(self):\n        \"\"\"Cliente de test de Flask.\"\"\"\n        app.config['TESTING'] = True\n        with app.test_client() as client:\n            with app.app_context():\n                db.create_all()\n            yield client\n            with app.app_context():\n                db.drop_all()\n\n    def test_vista_completa(self, client):\n        \"\"\"Test de vista end-to-end.\"\"\"\n        response = client.get(url_for('{VIEW_NAME}'))\n\n        assert response.status_code == 200\n        assert b'{EXPECTED_CONTENT}' in response.data\n\n",
     "test_fixtures": "@pytest.fixture\ndef mock_dependencia():\n    \"\"\"Mock de dependencia externa.\"\"\"\n    mock = Mock()\n    mock.metodo.return_value = valor_esperado\n    return mock\n\n\n@pytest.fixture\ndef app_context():\n    \"\"\"Contexto de aplicación Flask.\"\"\"\n    with app.app_context():\n        yield"
   }
 }

@@ -965,7 +965,6 @@
     "manual_testing_specifics": "### Pruebas con Cliente HTTP\n\n- [x] Endpoints responden correctamente\n- [x] Validación de schemas funciona\n- [x] Códigos de estado HTTP correctos\n- [x] Manejo de errores validado\n\n### Pruebas de Integración API\n\n- [x] Autenticación funciona (si aplica)\n- [x] CORS configurado correctamente\n- [x] Base de datos persiste correctamente",
     "test_imports": "from flask import json\nfrom unittest.mock import Mock, patch\nfrom dataclasses import replace",
     "test_signals_class": "",
-    "test_integration_class": "class TestIntegracion:\n    \"\"\"Tests de integración de endpoints.\"\"\"\n\n    @pytest.fixture\n    def client(self):\n        \"\"\"Cliente de test de Flask.\"\"\"\n        app.config['TESTING'] = True\n        with app.test_client() as client:\n            yield client\n\n    def test_endpoint_completo(self, client):\n        \"\"\"Test de endpoint end-to-end.\"\"\"\n        response = client.get('/{ENDPOINT_PATH}')\n\n        assert response.status_code == 200\n        data = json.loads(response.data)\n        assert data == expected_data\n\n",
     "test_fixtures": "@pytest.fixture\ndef mock_dependencia():\n    \"\"\"Mock de dependencia externa.\"\"\"\n    mock = Mock()\n    mock.metodo.return_value = valor_esperado\n    return mock\n\n\n@pytest.fixture\ndef app_context():\n    \"\"\"Contexto de aplicación Flask.\"\"\"\n    with app.app_context():\n        yield"
   }
 }
