@@ -27,6 +27,9 @@ Uso:
     # Validar el plan de implementación de una US (Fase 2)
     python validate-setup.py --plan US-001 --criteria 4
 
+    # Puerta de calidad de código de una US (Fase 7)
+    python validate-setup.py --quality US-001 [--accept cobertura="motivo"]
+
 Autor: Victor Valotto
 Versión: 1.3.0
 """
@@ -1256,6 +1259,338 @@ def run_edges_check(target: Path, us_id: str, check: bool = False) -> int:
     return 0
 
 
+# --- Puerta de calidad de código (Fase 7) -------------------------------------
+
+import subprocess
+import tempfile
+from datetime import date
+
+try:  # Python 3.11+
+    import tomllib
+except ImportError:  # pragma: no cover - rama según versión
+    tomllib = None
+
+QUALITY_METRICS = ("pylint", "cc", "mi", "cobertura", "codeguard")
+CODEGUARD_BLOCKING_CHECKS = ("pylint", "complexity")
+
+
+def load_toml(text: str) -> Dict[str, Any]:
+    """Leer TOML; sin tomllib (Python < 3.11) usa un lector mínimo de secciones y escalares."""
+    if tomllib is not None:
+        return tomllib.loads(text)
+    data: Dict[str, Any] = {}
+    current = data
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip() if '"' not in raw else raw.strip()
+        if not line:
+            continue
+        section = re.match(r"^\[([^\[\]]+)\]$", line)
+        if section:
+            current = data
+            for part in section.group(1).split("."):
+                current = current.setdefault(part.strip().strip('"'), {})
+            continue
+        if "=" in line:
+            key, value = line.split("=", 1)
+            value = value.strip()
+            if re.fullmatch(r"-?\d+", value):
+                parsed: Any = int(value)
+            elif re.fullmatch(r"-?\d+\.\d*", value):
+                parsed = float(value)
+            elif value in ("true", "false"):
+                parsed = value == "true"
+            elif value.startswith('"'):
+                parsed = value[1:].split('"', 1)[0]
+            else:
+                continue  # listas y tablas inline no se usan en los umbrales
+            current[key.strip()] = parsed
+    return data
+
+
+def _dig(data: Dict[str, Any], *path: str) -> Any:
+    for part in path:
+        if not isinstance(data, dict) or part not in data:
+            return None
+        data = data[part]
+    return data
+
+
+def read_quality_thresholds(pyproject: Dict[str, Any], use_codeguard: bool) -> Tuple[Dict[str, Any], List[str]]:
+    """Umbrales de la puerta desde pyproject.toml. Devuelve (umbrales, problemas)."""
+    problems: List[str] = []
+    if use_codeguard:
+        pylint_min = _dig(pyproject, "tool", "codeguard", "min_pylint_score")
+        cc_max = _dig(pyproject, "tool", "codeguard", "max_cyclomatic_complexity")
+        mi_min = None
+    else:
+        pylint_min = _dig(pyproject, "tool", "pylint", "main", "fail-under")
+        cc_max = _dig(pyproject, "tool", "claude-dev-kit", "quality-gates", "cc_max")
+        mi_min = _dig(pyproject, "tool", "claude-dev-kit", "quality-gates", "mi_min")
+        if pylint_min is None:
+            problems.append("falta [tool.pylint.main] fail-under en pyproject.toml")
+        if cc_max is None:
+            problems.append("falta [tool.claude-dev-kit.quality-gates] cc_max en pyproject.toml")
+    coverage_min = _dig(pyproject, "tool", "coverage", "report", "fail_under")
+    if coverage_min is None:
+        problems.append("falta [tool.coverage.report] fail_under en pyproject.toml")
+    return {"pylint_min": pylint_min, "cc_max": cc_max, "mi_min": mi_min, "coverage_min": coverage_min}, problems
+
+
+def parse_pylint_score(output: str) -> Optional[float]:
+    """Nota global de pylint ('rated at 9.50/10'), o None si no aparece."""
+    match = re.search(r"rated at (-?\d+(?:\.\d+)?)/10", output)
+    return float(match.group(1)) if match else None
+
+
+def parse_radon_cc(data: Dict[str, Any]) -> Tuple[int, float, List[str]]:
+    """De `radon cc -j`: (CC máxima, CC promedio, detalle 'archivo:función CC')."""
+    values: List[int] = []
+    worst: List[Tuple[int, str]] = []
+    for path, blocks in data.items():
+        if not isinstance(blocks, list):
+            continue
+        for block in blocks:
+            values.append(block["complexity"])
+            worst.append((block["complexity"], f"{path}:{block['name']} CC={block['complexity']}"))
+    if not values:
+        return 0, 0.0, []
+    worst.sort(reverse=True)
+    return max(values), round(sum(values) / len(values), 2), [w[1] for w in worst]
+
+
+def parse_radon_mi(data: Dict[str, Any]) -> Optional[float]:
+    """Índice de mantenibilidad promedio de `radon mi -j`, o None si no hay archivos."""
+    values = [v["mi"] for v in data.values() if isinstance(v, dict) and "mi" in v]
+    return round(sum(values) / len(values), 2) if values else None
+
+
+def coverage_for_files(cov: Dict[str, Any], files: List[str]) -> Tuple[Optional[float], List[str]]:
+    """Cobertura combinada (líneas + ramas) de los archivos del plan en un coverage.json.
+
+    Devuelve (porcentaje, archivos sin datos)."""
+    covered = total = 0
+    absent: List[str] = []
+    measured = {k.replace("\\", "/"): v for k, v in cov.get("files", {}).items()}
+    for rel in files:
+        entry = measured.get(rel)
+        if entry is None:
+            absent.append(rel)
+            continue
+        summary = entry["summary"]
+        covered += summary["covered_lines"] + summary.get("covered_branches", 0)
+        total += summary["num_statements"] + summary.get("num_branches", 0)
+    if total == 0:
+        return (100.0 if not absent else None), absent
+    return round(100.0 * covered / total, 2), absent
+
+
+def evaluate_codeguard(data: Dict[str, Any]) -> Tuple[List[str], List[str], Dict[str, int]]:
+    """Clasificar el JSON de CodeGuard: (bloqueantes, advertencias, resumen).
+
+    Bloquea todo ERROR y cualquier hallazgo de los checks de pylint o complejidad
+    (CodeGuard aplica ahí los umbrales del proyecto); el resto se informa."""
+    blocking: List[str] = []
+    warnings: List[str] = []
+    for item in data.get("results", []):
+        severity = str(item.get("severity", "")).upper()
+        name = str(item.get("check_name", ""))
+        place = f"{item.get('file_path', '?')}:{item.get('line_number', '?')}"
+        text = f"{name} {place} — {item.get('message', '')}"
+        is_quality_check = any(k in name.lower() for k in CODEGUARD_BLOCKING_CHECKS)
+        if severity == "ERROR" or (is_quality_check and severity != "INFO"):
+            blocking.append(text)
+        elif severity in ("WARNING", "WARN"):
+            warnings.append(text)
+    summary = data.get("summary", {})
+    return blocking, warnings, {
+        "errors": summary.get("errors", 0), "warnings": summary.get("warnings", 0), "info": summary.get("info", 0),
+    }
+
+
+def parse_json_output(output: str) -> Optional[Dict[str, Any]]:
+    """Extraer el primer objeto JSON de una salida que puede traer texto alrededor."""
+    start = output.find("{")
+    if start == -1:
+        return None
+    try:
+        return json.loads(output[start:output.rfind("}") + 1])
+    except ValueError:
+        return None
+
+
+def parse_exceptions(items: List[str]) -> Dict[str, str]:
+    """'cobertura=motivo' → {'cobertura': 'motivo'}. Métricas válidas: QUALITY_METRICS."""
+    result: Dict[str, str] = {}
+    for item in items:
+        metric, sep, reason = item.partition("=")
+        metric, reason = metric.strip().lower(), reason.strip()
+        if not sep or metric not in QUALITY_METRICS or not reason:
+            raise ValueError(f"excepción inválida {item!r}: use METRICA=motivo con METRICA en {', '.join(QUALITY_METRICS)}")
+        result[metric] = reason
+    return result
+
+
+def decide_quality(failures: Dict[str, List[str]], exceptions: Dict[str, str]) -> Tuple[str, List[str]]:
+    """Estado final: (APROBADO|RECHAZADO, excepciones usadas). Una excepción solo cubre su métrica."""
+    pending = [m for m, details in failures.items() if details and m not in exceptions]
+    used = [f"{m}: {exceptions[m]}" for m, details in failures.items() if details and m in exceptions]
+    return ("RECHAZADO" if pending else "APROBADO"), used
+
+
+def _run(cmd: List[str], cwd: Path) -> Tuple[int, str]:
+    """Ejecutar una herramienta y devolver (código, stdout+stderr). Aislado para poder simularlo en tests."""
+    try:
+        done = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, timeout=900)
+    except FileNotFoundError as exc:
+        return 127, str(exc)
+    return done.returncode, done.stdout + done.stderr
+
+
+def run_quality_check(target: Path, us_id: str, exceptions: List[str] = None) -> int:
+    """Puerta de calidad de la Fase 7 sobre los archivos del plan. Escribe el informe JSON."""
+    print(f"\n{Colors.BOLD}Calidad de código de {us_id}{Colors.NC}\n")
+    try:
+        accepted = parse_exceptions(exceptions or [])
+    except ValueError as exc:
+        _line("error", str(exc))
+        return 1
+    plan = target / "docs" / "plans" / f"{us_id}-plan.md"
+    context = target / "docs" / "plans" / f"{us_id}-context.md"
+    pyproject = target / "pyproject.toml"
+    for path in (plan, context, pyproject):
+        if not path.exists():
+            _line("error", str(path), "no existe")
+            return 1
+    try:
+        wants_codeguard = bool(parse_frontmatter(context.read_text(encoding="utf-8")).get("codeguard"))
+    except ValueError as exc:
+        _line("error", str(context), str(exc))
+        return 1
+    files = [f for f in plan_python_files(plan.read_text(encoding="utf-8"))
+             if not f.startswith("tests/") and not Path(f).name.startswith("test_")]
+    if not files:
+        _line("error", plan.name, "el plan no lista archivos .py de producción")
+        return 1
+    absent = [f for f in files if not (target / f).exists()]
+    for rel in absent:
+        _line("error", rel, "listado en el plan pero no existe")
+    if absent:
+        return 1
+
+    fallback = None
+    use_codeguard = wants_codeguard
+    if wants_codeguard and shutil.which("codeguard") is None:
+        use_codeguard, fallback = False, "codeguard: true en el contexto pero el ejecutable no está disponible"
+        _line("warn", "CodeGuard", fallback + "; se usan pylint y radon")
+    config = load_toml(pyproject.read_text(encoding="utf-8"))
+    thresholds, problems = read_quality_thresholds(config, use_codeguard)
+    for problem in problems:
+        _line("error", problem, "ejecutar la Fase 0 §3 o corregir pyproject.toml")
+    if problems:
+        return 1
+
+    metrics: Dict[str, Any] = {}
+    failures: Dict[str, List[str]] = {m: [] for m in QUALITY_METRICS}
+    warnings: List[str] = []
+    tool = "codeguard" if use_codeguard else "metricas"
+
+    if use_codeguard:
+        code, out = _run(["codeguard", "--format", "json", "--analysis-type", "full", *files], target)
+        data = parse_json_output(out)
+        if data is None:
+            _line("error", "codeguard", f"no devolvió JSON (código {code})")
+            return 1
+        blocking, warnings, summary = evaluate_codeguard(data)
+        metrics["codeguard"] = summary
+        failures["codeguard"] = blocking
+        _line("error" if blocking else "ok", "CodeGuard",
+              f"{len(blocking)} bloqueante(s), {len(warnings)} advertencia(s)")
+        for item in blocking:
+            _line("error", item)
+    else:
+        code, out = _run([sys.executable, "-m", "pylint", "--score=y", *files], target)
+        score = parse_pylint_score(out)
+        if score is None:
+            _line("error", "pylint", f"no se pudo leer la nota (código {code}): {out.strip()[-200:]}")
+            return 1
+        metrics["pylint"] = score
+        if score < thresholds["pylint_min"]:
+            failures["pylint"].append(f"nota {score} < {thresholds['pylint_min']}")
+        _line("error" if failures["pylint"] else "ok", "pylint", f"{score}/10 (mínimo {thresholds['pylint_min']})")
+
+        code, out = _run([sys.executable, "-m", "radon", "cc", "-j", *files], target)
+        cc_data = parse_json_output(out)
+        if cc_data is None:
+            _line("error", "radon cc", f"no devolvió JSON (código {code})")
+            return 1
+        cc_max, cc_avg, detail = parse_radon_cc(cc_data)
+        metrics["cc_max"], metrics["cc_promedio"] = cc_max, cc_avg
+        over = [d for d in detail if int(d.rsplit("=", 1)[1]) > thresholds["cc_max"]]
+        failures["cc"] = [f"{d} > {thresholds['cc_max']}" for d in over]
+        _line("error" if over else "ok", "complejidad ciclomática", f"máx {cc_max} (límite {thresholds['cc_max']})")
+        for item in failures["cc"]:
+            _line("error", item)
+
+        if thresholds["mi_min"] is not None:
+            code, out = _run([sys.executable, "-m", "radon", "mi", "-j", *files], target)
+            mi_data = parse_json_output(out)
+            mi = parse_radon_mi(mi_data) if mi_data is not None else None
+            if mi is None:
+                _line("error", "radon mi", f"no devolvió datos (código {code})")
+                return 1
+            metrics["mi_promedio"] = mi
+            if mi < thresholds["mi_min"]:
+                failures["mi"].append(f"MI {mi} < {thresholds['mi_min']}")
+            _line("error" if failures["mi"] else "ok", "mantenibilidad", f"{mi} (mínimo {thresholds['mi_min']})")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        cov_path = Path(tmp) / "coverage.json"
+        code, out = _run([sys.executable, "-m", "pytest", "-q", "--cov=.", "--cov-branch",
+                          f"--cov-report=json:{cov_path}", "--cov-fail-under=0"], target)
+        if not cov_path.exists():
+            _line("error", "cobertura", f"pytest no generó coverage.json (código {code}): {out.strip()[-200:]}")
+            return 1
+        coverage, no_data = coverage_for_files(json.loads(cov_path.read_text(encoding="utf-8")), files)
+    if coverage is None:
+        _line("error", "cobertura", "sin datos para los archivos del plan: " + ", ".join(no_data))
+        return 1
+    metrics["coverage"] = coverage
+    for rel in no_data:
+        _line("warn", rel, "sin datos de cobertura (ningún test lo importa)")
+        failures["cobertura"].append(f"{rel} sin datos de cobertura")
+    if coverage < thresholds["coverage_min"]:
+        failures["cobertura"].append(f"cobertura {coverage}% < {thresholds['coverage_min']}%")
+    _line("error" if failures["cobertura"] else "ok", "cobertura (líneas y ramas)",
+          f"{coverage}% (mínimo {thresholds['coverage_min']}%)")
+
+    state, used = decide_quality(failures, accepted)
+    for item in used:
+        _line("warn", "excepción aceptada", item)
+    report = {
+        "us_id": us_id,
+        "fecha": date.today().isoformat(),
+        "herramienta": tool,
+        "fallback": fallback,
+        "archivos": files,
+        "metricas": metrics,
+        "umbrales": thresholds,
+        "hallazgos": {m: d for m, d in failures.items() if d},
+        "advertencias": warnings,
+        "excepciones": used,
+        "estado": state,
+        "observaciones": "; ".join(used),
+    }
+    out_dir = target / "quality" / "reports"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report_path = out_dir / f"{us_id}-quality.json"
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _line("ok", str(report_path.relative_to(target)), f"estado {state}")
+    if state == "RECHAZADO":
+        print(f"\n{Colors.RED}Puerta de calidad RECHAZADA.{Colors.NC}")
+        return 1
+    return 0
+
+
 # =============================================================================
 # FUNCIÓN PRINCIPAL
 # =============================================================================
@@ -1390,6 +1725,21 @@ Exit codes:
         help='Con --edges: exigir una fila por arista en la sección "## Integración" de <US_ID>-test-design.md'
     )
 
+    parser.add_argument(
+        '--quality',
+        metavar='US_ID',
+        default=None,
+        help='Puerta de calidad de código sobre los archivos de docs/plans/<US_ID>-plan.md (Fase 7)'
+    )
+
+    parser.add_argument(
+        '--accept',
+        action='append',
+        default=[],
+        metavar='METRICA=MOTIVO',
+        help='Con --quality: excepción aceptada por el usuario (pylint, cc, mi, cobertura, codeguard). Repetible'
+    )
+
     args = parser.parse_args()
 
     # Deshabilitar colores si se solicita
@@ -1397,7 +1747,7 @@ Exit codes:
         Colors.disable()
 
     # Modos del pipeline /implement-us: reemplazan la validación de instalación
-    if args.tools or args.context or args.feature or args.plan or args.edges or args.bdd_results:
+    if args.tools or args.context or args.feature or args.plan or args.edges or args.bdd_results or args.quality:
         manual = [int(n) for n in re.findall(r"\d+", args.manual)]
         exit_codes = []
         if args.tools:
@@ -1412,6 +1762,8 @@ Exit codes:
             exit_codes.append(run_edges_check(args.target, args.edges, args.check))
         if args.bdd_results:
             exit_codes.append(run_bdd_check(args.target, args.bdd_results, args.criteria, args.junit, manual))
+        if args.quality:
+            exit_codes.append(run_quality_check(args.target, args.quality, args.accept))
         sys.exit(1 if any(exit_codes) else 0)
 
     try:

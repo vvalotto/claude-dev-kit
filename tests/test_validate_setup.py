@@ -1,5 +1,6 @@
 """
-Tests de scripts/validate-setup.py — modos --tools, --context, --feature y --plan (con --complete), --edges y --bdd-results.
+Tests de scripts/validate-setup.py — modos --tools, --context, --feature, --plan (con --complete), --edges,
+--bdd-results y --quality.
 
 Cubre: parse_frontmatter, validate_context_data, run_context_check,
 _profile_test_plugins y run_tools_check.
@@ -647,3 +648,269 @@ class TestManual:
         base = [sys.executable, str(SCRIPT), "--target", str(project), "--no-color", "--feature", "US-042", "--criteria", "3"]
         assert subprocess.run(base, capture_output=True, text=True).returncode == 1
         assert subprocess.run(base + ["--manual", "3"], capture_output=True, text=True).returncode == 0
+
+
+# --- Puerta de calidad (Fase 7) ---------------------------------------------
+
+PYPROJECT_METRICS = """[tool.pylint.main]
+fail-under = 8.0
+
+[tool.coverage.report]
+fail_under = 90
+
+[tool.claude-dev-kit.quality-gates]
+cc_max = 10
+mi_min = 20
+"""
+
+PYPROJECT_CODEGUARD = """[tool.codeguard]
+min_pylint_score = 8.0
+max_cyclomatic_complexity = 10
+
+[tool.coverage.report]
+fail_under = 90
+"""
+
+CONTEXT_CODEGUARD = CONTEXT.replace("codeguard: false", "codeguard: true")
+
+
+def _cov(**files):
+    return {"files": {
+        name: {"summary": {"covered_lines": c, "num_statements": n, "covered_branches": cb, "num_branches": nb}}
+        for name, (c, n, cb, nb) in files.items()}}
+
+
+class TestQualityParsers:
+    def test_load_toml_minimo_y_tomllib_coinciden(self):
+        parsed = vs.load_toml(PYPROJECT_METRICS)
+        assert parsed["tool"]["pylint"]["main"]["fail-under"] == 8.0
+        assert parsed["tool"]["claude-dev-kit"]["quality-gates"]["cc_max"] == 10
+
+    def test_lector_minimo_sin_tomllib(self, monkeypatch):
+        monkeypatch.setattr(vs, "tomllib", None)
+        parsed = vs.load_toml(PYPROJECT_METRICS + 'name = "x" # comentario\n')
+        assert parsed["tool"]["coverage"]["report"]["fail_under"] == 90
+        assert parsed["tool"]["pylint"]["main"]["fail-under"] == 8.0
+        assert parsed["tool"]["claude-dev-kit"]["quality-gates"]["name"] == "x"
+
+    def test_umbrales_metricas_completos(self):
+        thresholds, problems = vs.read_quality_thresholds(vs.load_toml(PYPROJECT_METRICS), False)
+        assert problems == []
+        assert thresholds == {"pylint_min": 8.0, "cc_max": 10, "mi_min": 20, "coverage_min": 90}
+
+    def test_umbrales_faltantes(self):
+        _, problems = vs.read_quality_thresholds({}, False)
+        assert len(problems) == 3
+
+    def test_umbrales_codeguard_no_exigen_cc_ni_pylint_propios(self):
+        thresholds, problems = vs.read_quality_thresholds(vs.load_toml(PYPROJECT_CODEGUARD), True)
+        assert problems == []
+        assert thresholds["pylint_min"] == 8.0 and thresholds["cc_max"] == 10 and thresholds["mi_min"] is None
+
+    def test_mi_es_opcional(self):
+        text = PYPROJECT_METRICS.replace("mi_min = 20\n", "")
+        thresholds, problems = vs.read_quality_thresholds(vs.load_toml(text), False)
+        assert problems == [] and thresholds["mi_min"] is None
+
+    def test_nota_pylint(self):
+        assert vs.parse_pylint_score("Your code has been rated at 9.37/10 (previous run: 8.00/10)") == 9.37
+        assert vs.parse_pylint_score("sin nota") is None
+
+    def test_radon_cc(self):
+        data = {"a.py": [{"name": "f", "complexity": 3}, {"name": "g", "complexity": 12}], "b.py": []}
+        maximum, average, detail = vs.parse_radon_cc(data)
+        assert (maximum, average) == (12, 7.5)
+        assert detail[0] == "a.py:g CC=12"
+
+    def test_radon_cc_vacio(self):
+        assert vs.parse_radon_cc({}) == (0, 0.0, [])
+
+    def test_radon_mi(self):
+        assert vs.parse_radon_mi({"a.py": {"mi": 80.0, "rank": "A"}, "b.py": {"mi": 60.0, "rank": "A"}}) == 70.0
+        assert vs.parse_radon_mi({}) is None
+
+    def test_cobertura_combina_lineas_y_ramas(self):
+        cov = _cov(**{"app/a.py": (8, 10, 2, 4), "app/b.py": (10, 10, 0, 0), "otro.py": (0, 50, 0, 0)})
+        percent, absent = vs.coverage_for_files(cov, ["app/a.py", "app/b.py"])
+        assert percent == round(100 * 20 / 24, 2) and absent == []
+
+    def test_cobertura_archivo_sin_datos(self):
+        percent, absent = vs.coverage_for_files(_cov(**{"app/a.py": (1, 1, 0, 0)}), ["app/a.py", "app/x.py"])
+        assert percent == 100.0 and absent == ["app/x.py"]
+
+    def test_cobertura_ninguno_con_datos(self):
+        assert vs.coverage_for_files({"files": {}}, ["app/x.py"]) == (None, ["app/x.py"])
+
+
+class TestCodeguardEvaluation:
+    DATA = {
+        "summary": {"errors": 1, "warnings": 2, "info": 1},
+        "results": [
+            {"check_name": "SecurityCheck", "severity": "ERROR", "message": "secreto", "file_path": "a.py", "line_number": 4},
+            {"check_name": "PEP8Check", "severity": "WARNING", "message": "linea larga", "file_path": "a.py", "line_number": 9},
+            {"check_name": "PylintCheck", "severity": "WARNING", "message": "nota 7.0", "file_path": "a.py", "line_number": 1},
+            {"check_name": "ComplexityCheck", "severity": "INFO", "message": "CC 11", "file_path": "a.py", "line_number": 20},
+        ],
+    }
+
+    def test_clasificacion(self):
+        blocking, warnings, summary = vs.evaluate_codeguard(self.DATA)
+        assert len(blocking) == 2 and "SecurityCheck" in blocking[0] and "PylintCheck" in blocking[1]
+        assert len(warnings) == 1 and "PEP8Check" in warnings[0]
+        assert summary == {"errors": 1, "warnings": 2, "info": 1}
+
+    def test_sin_resultados(self):
+        assert vs.evaluate_codeguard({}) == ([], [], {"errors": 0, "warnings": 0, "info": 0})
+
+    def test_json_con_ruido(self):
+        assert vs.parse_json_output('banner\n{"a": 1}\n') == {"a": 1}
+        assert vs.parse_json_output("sin json") is None
+        assert vs.parse_json_output("{roto") is None
+
+
+class TestQualityDecision:
+    def test_aprobado_sin_fallos(self):
+        assert vs.decide_quality({"pylint": [], "cc": []}, {}) == ("APROBADO", [])
+
+    def test_rechazado(self):
+        assert vs.decide_quality({"cobertura": ["x"]}, {})[0] == "RECHAZADO"
+
+    def test_excepcion_cubre_solo_su_metrica(self):
+        state, used = vs.decide_quality({"cobertura": ["x"], "cc": ["y"]}, {"cobertura": "legado"})
+        assert state == "RECHAZADO" and used == ["cobertura: legado"]
+
+    def test_excepcion_aprueba(self):
+        state, used = vs.decide_quality({"cobertura": ["x"]}, {"cobertura": "legado"})
+        assert state == "APROBADO" and used == ["cobertura: legado"]
+
+    def test_parse_exceptions(self):
+        assert vs.parse_exceptions(["cobertura=falta infraestructura"]) == {"cobertura": "falta infraestructura"}
+        for bad in ("cobertura", "cobertura=", "nada=motivo"):
+            with pytest.raises(ValueError):
+                vs.parse_exceptions([bad])
+
+
+class TestRunQuality:
+    @pytest.fixture
+    def quality_project(self, project):
+        (project / "docs" / "plans" / "US-042-plan.md").write_text(GOOD_PLAN, encoding="utf-8")
+        (project / "app").mkdir()
+        (project / "app" / "modelo.py").write_text("x = 1\n")
+        (project / "app" / "controlador.py").write_text("y = 1\n")
+        (project / "pyproject.toml").write_text(PYPROJECT_METRICS, encoding="utf-8")
+        return project
+
+    def _fake(self, monkeypatch, pylint="rated at 9.00/10", cc=None, mi=None, cov=None, codeguard=None, calls=None):
+        cc = cc if cc is not None else {"app/modelo.py": [{"name": "f", "complexity": 3}]}
+        mi = mi if mi is not None else {"app/modelo.py": {"mi": 80.0}}
+        cov = cov if cov is not None else _cov(**{"app/modelo.py": (10, 10, 0, 0), "app/controlador.py": (10, 10, 0, 0)})
+
+        def fake(cmd, cwd):
+            if calls is not None:
+                calls.append(cmd)
+            joined = " ".join(cmd)
+            if "pylint" in joined:
+                return 0, pylint
+            if "radon cc" in joined:
+                return 0, json.dumps(cc)
+            if "radon mi" in joined:
+                return 0, json.dumps(mi)
+            if "pytest" in joined:
+                path = next(c for c in cmd if c.startswith("--cov-report=json:")).split(":", 1)[1]
+                Path(path).write_text(json.dumps(cov))
+                return 0, "passed"
+            if cmd[0] == "codeguard":
+                return 0, json.dumps(codeguard if codeguard is not None else {"summary": {}, "results": []})
+            return 127, "?"
+        monkeypatch.setattr(vs, "_run", fake)
+
+    def _report(self, project):
+        return json.loads((project / "quality" / "reports" / "US-042-quality.json").read_text(encoding="utf-8"))
+
+    def test_aprobado_con_metricas(self, quality_project, monkeypatch):
+        self._fake(monkeypatch)
+        assert vs.run_quality_check(quality_project, "US-042") == 0
+        report = self._report(quality_project)
+        assert report["estado"] == "APROBADO" and report["herramienta"] == "metricas"
+        assert report["metricas"]["pylint"] == 9.0 and report["metricas"]["coverage"] == 100.0
+        assert report["umbrales"]["coverage_min"] == 90 and report["archivos"] == ["app/modelo.py", "app/controlador.py"]
+
+    def test_rechazado_por_pylint(self, quality_project, monkeypatch):
+        self._fake(monkeypatch, pylint="rated at 6.00/10")
+        assert vs.run_quality_check(quality_project, "US-042") == 1
+        assert self._report(quality_project)["estado"] == "RECHAZADO"
+
+    def test_rechazado_por_cc(self, quality_project, monkeypatch):
+        self._fake(monkeypatch, cc={"app/modelo.py": [{"name": "f", "complexity": 14}]})
+        assert vs.run_quality_check(quality_project, "US-042") == 1
+        assert "cc" in self._report(quality_project)["hallazgos"]
+
+    def test_rechazado_por_cobertura(self, quality_project, monkeypatch):
+        self._fake(monkeypatch, cov=_cov(**{"app/modelo.py": (5, 10, 0, 0), "app/controlador.py": (10, 10, 0, 0)}))
+        assert vs.run_quality_check(quality_project, "US-042") == 1
+
+    def test_archivo_del_plan_sin_datos_de_cobertura_falla(self, quality_project, monkeypatch):
+        self._fake(monkeypatch, cov=_cov(**{"app/modelo.py": (10, 10, 0, 0)}))
+        assert vs.run_quality_check(quality_project, "US-042") == 1
+        assert "app/controlador.py" in str(self._report(quality_project)["hallazgos"]["cobertura"])
+
+    def test_excepcion_aprueba_y_queda_registrada(self, quality_project, monkeypatch):
+        self._fake(monkeypatch, cov=_cov(**{"app/modelo.py": (5, 10, 0, 0), "app/controlador.py": (10, 10, 0, 0)}))
+        assert vs.run_quality_check(quality_project, "US-042", ["cobertura=módulo heredado"]) == 0
+        report = self._report(quality_project)
+        assert report["estado"] == "APROBADO" and "cobertura: módulo heredado" in report["observaciones"]
+
+    def test_mi_solo_si_hay_umbral(self, quality_project, monkeypatch):
+        calls = []
+        self._fake(monkeypatch, calls=calls)
+        (quality_project / "pyproject.toml").write_text(PYPROJECT_METRICS.replace("mi_min = 20\n", ""), encoding="utf-8")
+        assert vs.run_quality_check(quality_project, "US-042") == 0
+        assert not any(len(c) > 3 and c[2] == "radon" and c[3] == "mi" for c in calls)
+        assert any(len(c) > 3 and c[2] == "radon" and c[3] == "cc" for c in calls)
+
+    def test_codeguard_primero(self, quality_project, monkeypatch):
+        (quality_project / "docs" / "plans" / "US-042-context.md").write_text(CONTEXT_CODEGUARD)
+        (quality_project / "pyproject.toml").write_text(PYPROJECT_CODEGUARD, encoding="utf-8")
+        monkeypatch.setattr(vs.shutil, "which", lambda name: "/usr/bin/codeguard")
+        calls = []
+        self._fake(monkeypatch, calls=calls)
+        assert vs.run_quality_check(quality_project, "US-042") == 0
+        assert calls[0][0] == "codeguard" and "app/modelo.py" in calls[0]
+        assert not any("pylint" in " ".join(c) for c in calls)
+        assert self._report(quality_project)["herramienta"] == "codeguard"
+
+    def test_codeguard_error_bloquea(self, quality_project, monkeypatch):
+        (quality_project / "docs" / "plans" / "US-042-context.md").write_text(CONTEXT_CODEGUARD)
+        (quality_project / "pyproject.toml").write_text(PYPROJECT_CODEGUARD, encoding="utf-8")
+        monkeypatch.setattr(vs.shutil, "which", lambda name: "/usr/bin/codeguard")
+        self._fake(monkeypatch, codeguard=TestCodeguardEvaluation.DATA)
+        assert vs.run_quality_check(quality_project, "US-042") == 1
+        assert self._report(quality_project)["hallazgos"]["codeguard"]
+
+    def test_codeguard_no_disponible_cae_a_metricas(self, quality_project, monkeypatch):
+        (quality_project / "docs" / "plans" / "US-042-context.md").write_text(CONTEXT_CODEGUARD)
+        monkeypatch.setattr(vs.shutil, "which", lambda name: None)
+        self._fake(monkeypatch)
+        assert vs.run_quality_check(quality_project, "US-042") == 0
+        report = self._report(quality_project)
+        assert report["herramienta"] == "metricas" and "no está disponible" in report["fallback"]
+
+    def test_falta_umbral(self, quality_project, monkeypatch):
+        (quality_project / "pyproject.toml").write_text("[tool.x]\na = 1\n", encoding="utf-8")
+        self._fake(monkeypatch)
+        assert vs.run_quality_check(quality_project, "US-042") == 1
+
+    def test_archivo_del_plan_inexistente(self, quality_project, monkeypatch):
+        (quality_project / "app" / "modelo.py").unlink()
+        self._fake(monkeypatch)
+        assert vs.run_quality_check(quality_project, "US-042") == 1
+
+    def test_excepcion_invalida(self, quality_project):
+        assert vs.run_quality_check(quality_project, "US-042", ["x"]) == 1
+
+    def test_cli_help_y_sin_plan(self, quality_project):
+        import subprocess
+        import sys
+        result = subprocess.run([sys.executable, str(SCRIPT), "--target", str(quality_project), "--no-color",
+                                 "--quality", "US-999"], capture_output=True, text=True)
+        assert result.returncode == 1
