@@ -742,25 +742,65 @@ class TestQualityParsers:
         assert vs.coverage_for_files({"files": {}}, ["app/x.py"]) == (None, ["app/x.py"])
 
 
+def _cg(check, severity, message, file="a.py", line=None):
+    return {"check": check, "severity": severity, "message": message, "file": file, "line": line}
+
+
 class TestCodeguardEvaluation:
+    # Forma real de la salida de `codeguard --format json` (probada con la herramienta instalada)
     DATA = {
-        "summary": {"errors": 1, "warnings": 2, "info": 1},
+        "summary": {"errors": 2, "warnings": 3, "infos": 3, "checks_skipped": []},
         "results": [
-            {"check_name": "SecurityCheck", "severity": "ERROR", "message": "secreto", "file_path": "a.py", "line_number": 4},
-            {"check_name": "PEP8Check", "severity": "WARNING", "message": "linea larga", "file_path": "a.py", "line_number": 9},
-            {"check_name": "PylintCheck", "severity": "WARNING", "message": "nota 7.0", "file_path": "a.py", "line_number": 1},
-            {"check_name": "ComplexityCheck", "severity": "INFO", "message": "CC 11", "file_path": "a.py", "line_number": 20},
+            _cg("Security", "info", "Security [B105]: Possible hardcoded password: 'x'", line=2),
+            _cg("Security", "warning", "Security [B307]: Use of possibly insecure function", line=8),
+            _cg("PEP8", "warning", "PEP8: E501 line too long", line=9),
+            _cg("Pylint", "warning", "⚠ Pylint score: 4.67/10 (< 8.0). Run 'pylint a.py' for details."),
+            _cg("Complexity", "warning", "Complexity: f has cyclomatic complexity 11 (grade C).", line=3),
+            _cg("Maintainability", "info", "✓ Maintainability index: 60.6 (grade A)"),
+            _cg("DeadCode", "error", "vulture not installed. Run: pip install vulture"),
+            _cg("Spelling", "error", "codespell not installed. Run: pip install codespell"),
+            _cg("Docstrings", "warning", "Docstring coverage 0.0% (0/2) below threshold"),
         ],
     }
 
     def test_clasificacion(self):
-        blocking, warnings, summary = vs.evaluate_codeguard(self.DATA)
-        assert len(blocking) == 2 and "SecurityCheck" in blocking[0] and "PylintCheck" in blocking[1]
-        assert len(warnings) == 1 and "PEP8Check" in warnings[0]
-        assert summary == {"errors": 1, "warnings": 2, "info": 1}
+        blocking, warnings, summary, metrics = vs.evaluate_codeguard(self.DATA)
+        names = [b.split()[0] for b in blocking]
+        assert names == ["Security", "Security", "Pylint", "Complexity"]
+        assert any("DeadCode" in w for w in warnings) and any("PEP8" in w for w in warnings)
+        assert not any("Docstrings" in b for b in blocking)
+        assert summary == {"errors": 2, "warnings": 3, "info": 3}
+        assert metrics == {"pylint": 4.67, "mi_promedio": 60.6}
+
+    def test_archivo_limpio_no_bloquea(self):
+        data = {"summary": {}, "results": [
+            _cg("Security", "info", "✓ No security issues detected"),
+            _cg("Pylint", "info", "✓ Pylint score: 10.00/10 (>= 8.0)"),
+            _cg("Complexity", "info", "✓ All functions below complexity threshold (≤10)"),
+            _cg("DeadCode", "error", "vulture not installed. Run: pip install vulture"),
+        ]}
+        blocking, warnings, _, metrics = vs.evaluate_codeguard(data)
+        assert blocking == [] and len(warnings) == 1 and metrics == {"pylint": 10.0}
+
+    def test_herramienta_faltante_de_un_check_de_la_puerta_bloquea(self):
+        data = {"summary": {}, "results": [_cg("Pylint", "error", "pylint not installed")]}
+        assert len(vs.evaluate_codeguard(data)[0]) == 1
+
+    def test_check_omitido(self):
+        blocking, warnings, _, _ = vs.evaluate_codeguard({"summary": {"checks_skipped": ["Pylint", "Types"]}})
+        assert len(blocking) == 1 and len(warnings) == 1
+
+    def test_varios_archivos_toma_la_peor_nota_y_promedia_mi(self):
+        data = {"results": [
+            _cg("Pylint", "info", "✓ Pylint score: 10.00/10 (>= 8.0)", file="a.py"),
+            _cg("Pylint", "info", "✓ Pylint score: 9.00/10 (>= 8.0)", file="b.py"),
+            _cg("Maintainability", "info", "✓ Maintainability index: 80.0 (grade A)", file="a.py"),
+            _cg("Maintainability", "info", "✓ Maintainability index: 60.0 (grade A)", file="b.py"),
+        ]}
+        assert vs.evaluate_codeguard(data)[3] == {"pylint": 9.0, "mi_promedio": 70.0}
 
     def test_sin_resultados(self):
-        assert vs.evaluate_codeguard({}) == ([], [], {"errors": 0, "warnings": 0, "info": 0})
+        assert vs.evaluate_codeguard({}) == ([], [], {"errors": 0, "warnings": 0, "info": 0}, {})
 
     def test_json_con_ruido(self):
         assert vs.parse_json_output('banner\n{"a": 1}\n') == {"a": 1}

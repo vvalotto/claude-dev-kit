@@ -54,7 +54,11 @@ El script:
 | MI mínimo (opcional) | no se usa | `[tool.claude-dev-kit.quality-gates]` → `mi_min` |
 | Cobertura mínima | `[tool.coverage.report]` → `fail_under` | `[tool.coverage.report]` → `fail_under` |
 
-**Qué bloquea con CodeGuard:** todo hallazgo `ERROR` (seguridad, secretos) y los hallazgos de los checks de pylint y de complejidad. Los demás `WARNING` (estilo, tipos, imports) no bloquean: quedan en `advertencias` del informe y se muestran en el Paso 5.
+**Qué bloquea con CodeGuard:** CodeGuard siempre termina con código 0 y su severidad `error` suele indicar una herramienta que no está instalada, así que el script decide por el JSON:
+
+- bloquean los hallazgos `warning` o `error` de los checks **Pylint** (nota bajo el mínimo), **Complexity** (función sobre el máximo) y **Security**, y todo hallazgo de seguridad que mencione un secreto fijo (`hardcoded`), aunque CodeGuard lo marque `info`;
+- si uno de esos tres checks no pudo ejecutarse (herramienta faltante u omitido), también bloquea: no se aprueba lo que no se midió;
+- el resto (PEP8, docstrings, imports sin usar, código muerto, ortografía, tipos) no bloquea: queda en `advertencias` y se muestra en el Paso 5. Un check no bloqueante que no se ejecutó (por ejemplo `vulture` o `codespell` sin instalar) también queda como advertencia.
 
 Si el script termina con código 0, andá al Paso 5.
 

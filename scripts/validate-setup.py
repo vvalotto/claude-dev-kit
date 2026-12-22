@@ -1271,7 +1271,7 @@ except ImportError:  # pragma: no cover - rama según versión
     tomllib = None
 
 QUALITY_METRICS = ("pylint", "cc", "mi", "cobertura", "codeguard")
-CODEGUARD_BLOCKING_CHECKS = ("pylint", "complexity")
+CODEGUARD_BLOCKING_CHECKS = ("pylint", "complexity", "security")
 
 
 def load_toml(text: str) -> Dict[str, Any]:
@@ -1384,27 +1384,61 @@ def coverage_for_files(cov: Dict[str, Any], files: List[str]) -> Tuple[Optional[
     return round(100.0 * covered / total, 2), absent
 
 
-def evaluate_codeguard(data: Dict[str, Any]) -> Tuple[List[str], List[str], Dict[str, int]]:
-    """Clasificar el JSON de CodeGuard: (bloqueantes, advertencias, resumen).
+def evaluate_codeguard(data: Dict[str, Any]) -> Tuple[List[str], List[str], Dict[str, int], Dict[str, Any]]:
+    """Clasificar el JSON de CodeGuard: (bloqueantes, advertencias, resumen, métricas).
 
-    Bloquea todo ERROR y cualquier hallazgo de los checks de pylint o complejidad
-    (CodeGuard aplica ahí los umbrales del proyecto); el resto se informa."""
+    Bloquean los hallazgos `warning` o `error` de los checks Pylint, Complexity y Security (CodeGuard
+    aplica ahí los umbrales del proyecto) y todo hallazgo de Security que mencione un secreto fijo
+    (`hardcoded`), que CodeGuard clasifica como `info`. Un check que no pudo ejecutarse por falta de su
+    herramienta (`... not installed`) bloquea si es uno de esos tres y, si no, queda como advertencia.
+    El resto se informa. Las métricas salen del texto de los checks Pylint y Maintainability."""
     blocking: List[str] = []
     warnings: List[str] = []
+    scores: List[float] = []
+    indexes: List[float] = []
     for item in data.get("results", []):
-        severity = str(item.get("severity", "")).upper()
-        name = str(item.get("check_name", ""))
-        place = f"{item.get('file_path', '?')}:{item.get('line_number', '?')}"
-        text = f"{name} {place} — {item.get('message', '')}"
-        is_quality_check = any(k in name.lower() for k in CODEGUARD_BLOCKING_CHECKS)
-        if severity == "ERROR" or (is_quality_check and severity != "INFO"):
+        severity = str(item.get("severity", "")).lower()
+        name = str(item.get("check", item.get("check_name", "")))
+        message = str(item.get("message", ""))
+        place = str(item.get("file", item.get("file_path", "?")))
+        line = item.get("line", item.get("line_number"))
+        if line is not None:
+            place += f":{line}"
+        text = f"{name} {place} — {message}"
+        key = name.lower()
+        if key == "pylint":
+            found = re.search(r"Pylint score:\s*(-?\d+(?:\.\d+)?)/10", message)
+            if found:
+                scores.append(float(found.group(1)))
+        elif key == "maintainability":
+            found = re.search(r"Maintainability index:\s*(\d+(?:\.\d+)?)", message)
+            if found:
+                indexes.append(float(found.group(1)))
+        is_gate_check = key in CODEGUARD_BLOCKING_CHECKS
+        missing_tool = "not installed" in message.lower()
+        secret = key == "security" and "hardcoded" in message.lower()
+        if is_gate_check and (severity in ("warning", "warn", "error") or secret):
             blocking.append(text)
-        elif severity in ("WARNING", "WARN"):
+        elif severity in ("warning", "warn") or (severity == "error" and missing_tool):
             warnings.append(text)
+        elif severity == "error":
+            blocking.append(text)
     summary = data.get("summary", {})
+    for skipped in summary.get("checks_skipped", []):
+        if str(skipped).lower() in CODEGUARD_BLOCKING_CHECKS:
+            blocking.append(f"{skipped} — check omitido por CodeGuard")
+        else:
+            warnings.append(f"{skipped} — check omitido por CodeGuard")
+    extracted: Dict[str, Any] = {}
+    if scores:
+        extracted["pylint"] = min(scores)
+    if indexes:
+        extracted["mi_promedio"] = round(sum(indexes) / len(indexes), 2)
     return blocking, warnings, {
-        "errors": summary.get("errors", 0), "warnings": summary.get("warnings", 0), "info": summary.get("info", 0),
-    }
+        "errors": summary.get("errors", 0),
+        "warnings": summary.get("warnings", 0),
+        "info": summary.get("infos", summary.get("info", 0)),
+    }, extracted
 
 
 def parse_json_output(output: str) -> Optional[Dict[str, Any]]:
@@ -1500,8 +1534,14 @@ def run_quality_check(target: Path, us_id: str, exceptions: List[str] = None) ->
         if data is None:
             _line("error", "codeguard", f"no devolvió JSON (código {code})")
             return 1
-        blocking, warnings, summary = evaluate_codeguard(data)
+        blocking, warnings, summary, extracted = evaluate_codeguard(data)
         metrics["codeguard"] = summary
+        metrics.update(extracted)
+        # CodeGuard no informa el valor de la CC: se mide aparte, solo para el informe
+        _, cc_out = _run([sys.executable, "-m", "radon", "cc", "-j", *files], target)
+        cc_data = parse_json_output(cc_out)
+        if cc_data is not None:
+            metrics["cc_max"], metrics["cc_promedio"], _ = parse_radon_cc(cc_data)
         failures["codeguard"] = blocking
         _line("error" if blocking else "ok", "CodeGuard",
               f"{len(blocking)} bloqueante(s), {len(warnings)} advertencia(s)")
