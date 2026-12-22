@@ -33,6 +33,10 @@ Uso:
     # Documentación de una US: docstrings públicos y CHANGELOG (Fase 8)
     python validate-setup.py --docs US-001
 
+    # Reporte final de una US: generarlo y verificar que está completo (Fase 9)
+    python validate-setup.py --report US-001
+    python validate-setup.py --report US-001 --check
+
 Autor: Victor Valotto
 Versión: 1.3.0
 """
@@ -1710,6 +1714,273 @@ def run_docs_check(target: Path, us_id: str) -> int:
     return 0
 
 
+# --- Reporte final de la US (Fase 9) ------------------------------------------
+
+REPORT_TEMPLATE = Path("templates") / "reporting" / "implementation-report.md"
+AGENT_MARKER_RE = re.compile(r"<!--\s*AGENTE\b")
+TASK_LINE_RE = re.compile(r"^- \[([ xX])\] T(\d+) — (.+?)\s*$")
+
+
+def plan_tasks(text: str) -> List[Dict[str, Any]]:
+    """Tareas del plan: número, nombre, si están hechas, archivos y criterios que cubren."""
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    tasks: List[Dict[str, Any]] = []
+    contract_indent = None
+    for raw in text.splitlines():
+        head = TASK_LINE_RE.match(raw)
+        if head:
+            tasks.append({"n": int(head.group(2)), "name": head.group(3), "done": head.group(1) != " ",
+                          "files": [], "covers": []})
+            contract_indent = None
+            continue
+        if not tasks:
+            continue
+        contract = CONTRACT_RE.match(raw)
+        if contract:
+            contract_indent = len(contract.group(1))
+            continue
+        if contract_indent is not None:
+            item = re.match(r"^(\s+)- \S", raw)
+            if item and len(item.group(1)) > contract_indent:
+                continue
+            contract_indent = None
+        covers = COVERS_RE.match(raw)
+        if covers:
+            tasks[-1]["covers"] = [f"AC{n}" for n in re.findall(r"AC(\d+)", covers.group(1))]
+            continue
+        file_item = FILE_ITEM_RE.match(raw)
+        if file_item:
+            tasks[-1]["files"].append(file_item.group(1).strip())
+    return tasks
+
+
+def format_duration(seconds: int) -> str:
+    """Duración legible: '45 s', '12 min' o '1 h 05 min'."""
+    seconds = int(seconds)
+    if seconds < 60:
+        return f"{seconds} s"
+    minutes = seconds // 60
+    if minutes < 60:
+        return f"{minutes} min"
+    return f"{minutes // 60} h {minutes % 60:02d} min"
+
+
+def render_components(tasks: List[Dict[str, Any]]) -> str:
+    """Lista de componentes con sus archivos y los criterios que cubren."""
+    lines = []
+    for task in tasks:
+        mark = "✅" if task["done"] else "⬜"
+        files = ", ".join(f"`{f}`" for f in task["files"]) or "—"
+        covers = ", ".join(task["covers"]) or "—"
+        lines.append(f"- {mark} **T{task['n']} — {task['name']}**: {files} (cubre {covers})")
+    return "\n".join(lines)
+
+
+def bdd_status_by_ac(junit_text: str) -> Dict[int, str]:
+    """Resultado por criterio a partir del JUnit: 'pasa', 'falla' o 'saltado' (el peor de sus escenarios)."""
+    import xml.etree.ElementTree as ET
+
+    order = {"pasa": 0, "saltado": 1, "falla": 2}
+    status: Dict[int, str] = {}
+    for case in ET.fromstring(junit_text).iter("testcase"):
+        match = BDD_TEST_RE.match(case.get("name", ""))
+        if not match:
+            continue
+        if case.find("failure") is not None or case.find("error") is not None:
+            current = "falla"
+        elif case.find("skipped") is not None:
+            current = "saltado"
+        else:
+            current = "pasa"
+        ac = int(match.group(1))
+        if ac not in status or order[current] > order[status[ac]]:
+            status[ac] = current
+    return status
+
+
+def render_criteria(feature_text: Optional[str], junit_text: Optional[str], manual: List[int]) -> str:
+    """Tabla criterio → escenario → resultado. Sin BDD (feature None) lo dice explícitamente."""
+    if feature_text is None:
+        return "La US no incluye escenarios BDD (`bdd: false` en el contexto)."
+    status = bdd_status_by_ac(junit_text) if junit_text else {}
+    names: Dict[int, str] = {}
+    for raw in feature_text.splitlines():
+        scenario = SCENARIO_RE.match(raw.strip())
+        if scenario:
+            ac = re.match(r"^AC(\d+)\s+[—–-]\s+(.*)$", scenario.group(1).strip())
+            if ac:
+                names.setdefault(int(ac.group(1)), ac.group(2).strip())
+    rows = ["| Criterio | Escenario | Resultado |", "|---|---|---|"]
+    for n in sorted(set(names) | set(manual)):
+        if n in manual and n not in status:
+            result = "verificación manual (confirmada por el usuario en la Fase 6)"
+        else:
+            result = {"pasa": "✅ pasa", "falla": "❌ falla", "saltado": "⚠️ saltado"}.get(status.get(n, ""), "sin resultado")
+        rows.append(f"| AC{n} | {names.get(n, '(verificación manual)')} | {result} |")
+    return "\n".join(rows)
+
+
+def render_tests(counts: Dict[str, Optional[int]]) -> str:
+    """Tabla de cantidad de tests por tipo (None → no disponible)."""
+    rows = ["| Tipo | Cantidad |", "|---|---|"]
+    for label, key in (("Unitarios", "unit"), ("Integración", "integration"), ("Escenarios BDD", "bdd")):
+        value = counts.get(key)
+        rows.append(f"| {label} | {'—' if value is None else value} |")
+    return "\n".join(rows)
+
+
+def render_quality(quality: Dict[str, Any]) -> str:
+    """Sección de calidad desde quality.json: herramienta, métricas contra umbrales, excepciones."""
+    metrics = quality.get("metricas", {})
+    limits = quality.get("umbrales", {})
+
+    def cell(value: Any, suffix: str = "") -> str:
+        return "N/A" if value is None else f"{value}{suffix}"
+
+    tool = quality.get("herramienta", "?")
+    lines = [f"**Herramienta:** {tool}" + (f" (alternativa: {quality['fallback']})" if quality.get("fallback") else ""),
+             f"**Estado:** {quality.get('estado', '?')}", "",
+             "| Métrica | Valor | Umbral |", "|---|---|---|",
+             f"| Pylint | {cell(metrics.get('pylint'), '/10')} | ≥ {cell(limits.get('pylint_min'))} |",
+             f"| Complejidad ciclomática (máx. por función) | {cell(metrics.get('cc_max'))} | ≤ {cell(limits.get('cc_max'))} |",
+             f"| Índice de mantenibilidad | {cell(metrics.get('mi_promedio'))} | "
+             + ("N/A (sin umbral)" if limits.get("mi_min") is None else f"≥ {limits['mi_min']}") + " |",
+             f"| Cobertura (líneas y ramas) | {cell(metrics.get('coverage'), '%')} | ≥ {cell(limits.get('coverage_min'), '%')} |"]
+    guard = metrics.get("codeguard")
+    if guard:
+        lines += ["", f"CodeGuard: {guard.get('errors', 0)} error(es), {guard.get('warnings', 0)} advertencia(s), "
+                      f"{guard.get('info', 0)} informativo(s)."]
+    if quality.get("excepciones"):
+        lines += ["", "**Excepciones aceptadas por el usuario:**"] + [f"- {e}" for e in quality["excepciones"]]
+    return "\n".join(lines)
+
+
+def render_times(tracking: Optional[Dict[str, Any]]) -> Tuple[str, str]:
+    """(tiempo efectivo total, tabla por fase) desde el JSON de tracking; sin tracking, aviso."""
+    if not tracking:
+        return "no disponible", "Tracking no disponible: sin datos de tiempo."
+    total = format_duration(tracking.get("timeline", {}).get("effective_seconds", 0))
+    rows = ["| Fase | Nombre | Duración |", "|---|---|---|"]
+    for phase in tracking.get("phases", []):
+        rows.append(f"| {phase.get('phase_number')} | {phase.get('phase_name', '')} | "
+                    f"{format_duration(phase.get('elapsed_seconds', 0))} |")
+    rows.append("")
+    rows.append("Tiempo efectivo (descuenta pausas) hasta la generación del reporte; la Fase 9 sigue abierta.")
+    return total, "\n".join(rows)
+
+
+def count_collected(target: Path, path: str) -> Optional[int]:
+    """Cantidad de tests que pytest recolecta en `path`, o None si la carpeta no existe."""
+    if not (target / path).exists():
+        return None
+    _, out = _run([sys.executable, "-m", "pytest", "--collect-only", "-q", path], target)
+    return sum(1 for line in out.splitlines() if "::" in line)
+
+
+def manual_criteria(design_text: str) -> List[int]:
+    """Números de los criterios listados bajo '## Verificación manual' de test-design.md."""
+    match = re.search(r"^## Verificación manual\s*$(.*?)(?=^## |\Z)", design_text, re.DOTALL | re.MULTILINE)
+    return sorted({int(n) for n in re.findall(r"\bAC(\d+)\b", match.group(1))}) if match else []
+
+
+def locate_report_template(target: Path) -> Optional[Path]:
+    """Plantilla instalada en .claude/ del proyecto o, si no, la del propio kit."""
+    for candidate in (target / ".claude" / REPORT_TEMPLATE, Path(__file__).resolve().parent.parent / REPORT_TEMPLATE):
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def run_report(target: Path, us_id: str) -> int:
+    """Generar docs/reports/{us_id}-report.md con los hechos de la US; las secciones del agente quedan marcadas."""
+    print(f"\n{Colors.BOLD}Reporte final de {us_id}{Colors.NC}\n")
+    plans = target / "docs" / "plans"
+    context_path, plan_path = plans / f"{us_id}-context.md", plans / f"{us_id}-plan.md"
+    quality_path = target / "quality" / "reports" / f"{us_id}-quality.json"
+    for path in (context_path, plan_path, quality_path):
+        if not path.exists():
+            _line("error", str(path), "no existe")
+            return 1
+    output = target / "docs" / "reports" / f"{us_id}-report.md"
+    if output.exists():
+        _line("error", str(output), "ya existe: borralo si querés regenerarlo")
+        return 1
+    template_path = locate_report_template(target)
+    if template_path is None:
+        _line("error", str(REPORT_TEMPLATE), "no se encontró la plantilla del reporte")
+        return 1
+    try:
+        context = parse_frontmatter(context_path.read_text(encoding="utf-8"))
+        quality = json.loads(quality_path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        _line("error", "entrada inválida", str(exc))
+        return 1
+    if quality.get("estado") != "APROBADO":
+        _line("error", quality_path.name, f"estado {quality.get('estado')}: la puerta de calidad no está aprobada")
+        return 1
+
+    tasks = plan_tasks(plan_path.read_text(encoding="utf-8"))
+    design_path = plans / f"{us_id}-test-design.md"
+    manual = manual_criteria(design_path.read_text(encoding="utf-8")) if design_path.exists() else []
+    feature_text = junit_text = None
+    bdd_count: Optional[int] = None
+    if context.get("bdd"):
+        features = sorted((target / "tests" / "features").glob(f"{us_id}-*.feature"))
+        junit = target / "reports" / "bdd-results.xml"
+        if len(features) != 1 or not junit.exists():
+            _line("error", "BDD", "faltan el .feature o reports/bdd-results.xml (Fase 6)")
+            return 1
+        feature_text = features[0].read_text(encoding="utf-8")
+        junit_text = junit.read_text(encoding="utf-8")
+        bdd_count = sum(1 for v in bdd_status_by_ac(junit_text).values() if v == "pasa")
+    counts = {"unit": count_collected(target, "tests/unit"), "integration": count_collected(target, "tests/integration"),
+              "bdd": bdd_count}
+    tracking_path = target / ".claude" / "tracking" / f"{us_id}-tracking.json"
+    tracking = json.loads(tracking_path.read_text(encoding="utf-8")) if tracking_path.exists() else None
+    active_time, times = render_times(tracking)
+
+    text = re.sub(r"<!--(?!\s*AGENTE).*?-->", "", template_path.read_text(encoding="utf-8"), flags=re.DOTALL)
+    values = {
+        "US_ID": us_id, "US_TITLE": str(context.get("us_title", "")), "PROFILE": str(context.get("profile", "")),
+        "PRIORITY": str(context.get("us_priority", "")), "POINTS": str(context.get("us_points", "")),
+        "REPORT_DATE": date.today().isoformat(), "ACTIVE_TIME": active_time,
+        "COMPONENTS": render_components(tasks), "CRITERIA": render_criteria(feature_text, junit_text, manual),
+        "TESTS": render_tests(counts), "QUALITY": render_quality(quality), "TIMES": times,
+    }
+    for key, value in values.items():
+        text = text.replace("{" + key + "}", value)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
+    output.write_text(text, encoding="utf-8")
+    pending = len(AGENT_MARKER_RE.findall(text))
+    _line("ok", str(output.relative_to(target)), f"generado; {pending} sección(es) para completar por el agente")
+    return 0
+
+
+def run_report_check(target: Path, us_id: str) -> int:
+    """Verificar que el reporte existe y no quedaron secciones del agente ni variables sin reemplazar."""
+    print(f"\n{Colors.BOLD}Verificación del reporte de {us_id}{Colors.NC}\n")
+    output = target / "docs" / "reports" / f"{us_id}-report.md"
+    if not output.exists():
+        _line("error", str(output), "no existe")
+        return 1
+    text = output.read_text(encoding="utf-8")
+    problems = []
+    pending = len(AGENT_MARKER_RE.findall(text))
+    if pending:
+        problems.append(f"{pending} sección(es) del agente sin completar")
+    leftovers = sorted(set(re.findall(r"\{[A-Z][A-Z_]+\}", text)))
+    if leftovers:
+        problems.append("variables sin reemplazar: " + ", ".join(leftovers))
+    for problem in problems:
+        _line("error", problem)
+    if problems:
+        print(f"\n{Colors.RED}{len(problems)} problema(s) en {output.name}.{Colors.NC}")
+        return 1
+    _line("ok", output.name, "reporte completo")
+    return 0
+
+
 # =============================================================================
 # FUNCIÓN PRINCIPAL
 # =============================================================================
@@ -1841,7 +2112,8 @@ Exit codes:
     parser.add_argument(
         '--check',
         action='store_true',
-        help='Con --edges: exigir una fila por arista en la sección "## Integración" de <US_ID>-test-design.md'
+        help='Con --edges: exigir una fila por arista en la sección "## Integración" de <US_ID>-test-design.md. '
+             'Con --report: verificar que el reporte está completo'
     )
 
     parser.add_argument(
@@ -1866,6 +2138,13 @@ Exit codes:
         help='Docstrings públicos de los archivos de <US_ID>-plan.md y entrada de la US en CHANGELOG.md (Fase 8)'
     )
 
+    parser.add_argument(
+        '--report',
+        metavar='US_ID',
+        default=None,
+        help='Generar docs/reports/<US_ID>-report.md con los hechos de la US; con --check, verificar que está completo (Fase 9)'
+    )
+
     args = parser.parse_args()
 
     # Deshabilitar colores si se solicita
@@ -1873,7 +2152,7 @@ Exit codes:
         Colors.disable()
 
     # Modos del pipeline /implement-us: reemplazan la validación de instalación
-    if args.tools or args.context or args.feature or args.plan or args.edges or args.bdd_results or args.quality or args.docs:
+    if args.tools or args.context or args.feature or args.plan or args.edges or args.bdd_results or args.quality or args.docs or args.report:
         manual = [int(n) for n in re.findall(r"\d+", args.manual)]
         exit_codes = []
         if args.tools:
@@ -1892,6 +2171,9 @@ Exit codes:
             exit_codes.append(run_quality_check(args.target, args.quality, args.accept))
         if args.docs:
             exit_codes.append(run_docs_check(args.target, args.docs))
+        if args.report:
+            exit_codes.append(run_report_check(args.target, args.report) if args.check
+                              else run_report(args.target, args.report))
         sys.exit(1 if any(exit_codes) else 0)
 
     try:

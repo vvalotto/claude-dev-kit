@@ -1,6 +1,6 @@
 """
 Tests de scripts/validate-setup.py — modos --tools, --context, --feature, --plan (con --complete), --edges,
---bdd-results, --quality y --docs.
+--bdd-results, --quality, --docs y --report.
 
 Cubre: parse_frontmatter, validate_context_data, run_context_check,
 _profile_test_plugins y run_tools_check.
@@ -1048,3 +1048,158 @@ class TestRunDocsCheck:
         result = subprocess.run([sys.executable, str(SCRIPT), "--target", str(docs_project), "--no-color",
                                  "--docs", "US-042"], capture_output=True, text=True)
         assert result.returncode == 0, result.stdout + result.stderr
+
+
+# --- Reporte final (Fase 9) --------------------------------------------------
+
+QUALITY_OK = {
+    "herramienta": "metricas", "fallback": None, "estado": "APROBADO",
+    "metricas": {"pylint": 9.5, "cc_max": 4, "mi_promedio": 80.0, "coverage": 97.5},
+    "umbrales": {"pylint_min": 8.0, "cc_max": 10, "mi_min": None, "coverage_min": 90},
+    "excepciones": [],
+}
+
+TRACKING = {"timeline": {"effective_seconds": 3900},
+            "phases": [{"phase_number": 0, "phase_name": "Validación", "elapsed_seconds": 45},
+                       {"phase_number": 3, "phase_name": "Implementación", "elapsed_seconds": 1800}]}
+
+
+class TestReportRenderers:
+    def test_plan_tasks(self):
+        tasks = vs.plan_tasks(GOOD_PLAN)
+        assert [t["n"] for t in tasks] == [1, 2]
+        assert tasks[0] == {"n": 1, "name": "ProductoModelo (modelo)", "done": False, "files": ["app/modelo.py"],
+                            "covers": ["AC1"]}
+        assert tasks[1]["done"] and tasks[1]["covers"] == ["AC1", "AC2"]
+
+    def test_plan_tasks_ignora_firmas_del_contrato(self):
+        assert vs.plan_tasks(GOOD_PLAN)[1]["files"] == ["app/controlador.py"]
+
+    def test_duraciones(self):
+        assert [vs.format_duration(x) for x in (45, 720, 3900)] == ["45 s", "12 min", "1 h 05 min"]
+
+    def test_componentes(self):
+        text = vs.render_components(vs.plan_tasks(GOOD_PLAN))
+        assert "⬜ **T1 — ProductoModelo (modelo)**: `app/modelo.py` (cubre AC1)" in text
+        assert "✅ **T2" in text
+
+    def test_criterios_con_resultado_del_junit(self):
+        junit = _junit(("test_ac1__alta_exitosa", "ok"), ("test_ac2__nombre_vacio", "fail"))
+        text = vs.render_criteria(FEATURE_BDD, junit, [])
+        assert "| AC1 |" in text and "✅ pasa" in text and "❌ falla" in text
+
+    def test_criterio_manual(self):
+        text = vs.render_criteria(FEATURE_BDD, _junit(("test_ac1__a", "ok")), [2])
+        assert "verificación manual" in text.split("| AC2 |")[1]
+
+    def test_sin_bdd(self):
+        assert "no incluye escenarios BDD" in vs.render_criteria(None, None, [])
+
+    def test_tests(self):
+        text = vs.render_tests({"unit": 12, "integration": None, "bdd": 3})
+        assert "| Unitarios | 12 |" in text and "| Integración | — |" in text
+
+    def test_calidad(self):
+        text = vs.render_quality(QUALITY_OK)
+        assert "| Pylint | 9.5/10 | ≥ 8.0 |" in text
+        assert "N/A (sin umbral)" in text and "97.5%" in text
+
+    def test_calidad_con_codeguard_y_excepciones(self):
+        quality = dict(QUALITY_OK, herramienta="codeguard", excepciones=["cobertura: legado"],
+                       metricas={"codeguard": {"errors": 2, "warnings": 5, "info": 1}})
+        text = vs.render_quality(quality)
+        assert "CodeGuard: 2 error(es)" in text and "- cobertura: legado" in text and "N/A" in text
+
+    def test_tiempos(self):
+        total, table = vs.render_times(TRACKING)
+        assert total == "1 h 05 min" and "| 3 | Implementación | 30 min |" in table
+
+    def test_tiempos_sin_tracking(self):
+        assert vs.render_times(None)[0] == "no disponible"
+
+    def test_criterios_manuales_del_diseno(self):
+        design = "## Integración\n| a |\n\n## Verificación manual\n- AC3: abrir el menú\n- AC5: botón\n\n## Otra\nAC9\n"
+        assert vs.manual_criteria(design) == [3, 5]
+        assert vs.manual_criteria("## Integración\n") == []
+
+
+class TestRunReport:
+    @pytest.fixture
+    def report_project(self, project, monkeypatch):
+        plans = project / "docs" / "plans"
+        (plans / "US-042-plan.md").write_text(GOOD_PLAN, encoding="utf-8")
+        (project / "quality" / "reports").mkdir(parents=True)
+        (project / "quality" / "reports" / "US-042-quality.json").write_text(json.dumps(QUALITY_OK), encoding="utf-8")
+        (project / "tests" / "features").mkdir(parents=True)
+        (project / "tests" / "features" / "US-042-demo.feature").write_text(FEATURE_BDD, encoding="utf-8")
+        (project / "reports").mkdir()
+        (project / "reports" / "bdd-results.xml").write_text(
+            _junit(("test_ac1__a", "ok"), ("test_ac2__b", "ok")), encoding="utf-8")
+        (project / "tests" / "unit").mkdir()
+        (project / ".claude" / "tracking").mkdir()
+        (project / ".claude" / "tracking" / "US-042-tracking.json").write_text(json.dumps(TRACKING), encoding="utf-8")
+        monkeypatch.setattr(vs, "_run", lambda cmd, cwd: (0, "tests/unit/test_a.py::T::t1\ntests/unit/test_a.py::T::t2\n2 tests"))
+        return project
+
+    def _report(self, project):
+        return (project / "docs" / "reports" / "US-042-report.md").read_text(encoding="utf-8")
+
+    def test_genera_hechos_y_deja_secciones_del_agente(self, report_project):
+        assert vs.run_report(report_project, "US-042") == 0
+        text = self._report(report_project)
+        assert "# Reporte de Implementación: US-042 - Alta: de producto" in text
+        assert "| Unitarios | 2 |" in text and "| Escenarios BDD | 2 |" in text and "| Integración | — |" in text
+        assert "1 h 05 min" in text and "| Pylint | 9.5/10" in text
+        assert text.count("<!-- AGENTE") == 4 and "{US_ID}" not in text
+
+    def test_check_falla_con_secciones_pendientes_y_pasa_al_completarlas(self, report_project):
+        vs.run_report(report_project, "US-042")
+        assert vs.run_report_check(report_project, "US-042") == 1
+        path = report_project / "docs" / "reports" / "US-042-report.md"
+        filled = vs.re.sub(r"<!-- AGENTE.*?-->", "Texto.", path.read_text(encoding="utf-8"), flags=vs.re.DOTALL)
+        path.write_text(filled, encoding="utf-8")
+        assert vs.run_report_check(report_project, "US-042") == 0
+
+    def test_check_detecta_variables_sin_reemplazar(self, report_project):
+        vs.run_report(report_project, "US-042")
+        path = report_project / "docs" / "reports" / "US-042-report.md"
+        path.write_text(vs.re.sub(r"<!-- AGENTE.*?-->", "{PENDIENTE}", path.read_text(encoding="utf-8"),
+                                  flags=vs.re.DOTALL), encoding="utf-8")
+        assert vs.run_report_check(report_project, "US-042") == 1
+
+    def test_no_pisa_un_reporte_existente(self, report_project):
+        assert vs.run_report(report_project, "US-042") == 0
+        assert vs.run_report(report_project, "US-042") == 1
+
+    def test_exige_calidad_aprobada(self, report_project):
+        (report_project / "quality" / "reports" / "US-042-quality.json").write_text(
+            json.dumps(dict(QUALITY_OK, estado="RECHAZADO")), encoding="utf-8")
+        assert vs.run_report(report_project, "US-042") == 1
+
+    def test_exige_el_junit_si_hay_bdd(self, report_project):
+        (report_project / "reports" / "bdd-results.xml").unlink()
+        assert vs.run_report(report_project, "US-042") == 1
+
+    def test_sin_tracking_no_falla(self, report_project):
+        (report_project / ".claude" / "tracking" / "US-042-tracking.json").unlink()
+        assert vs.run_report(report_project, "US-042") == 0
+        assert "Tracking no disponible" in self._report(report_project)
+
+    def test_sin_bdd(self, report_project):
+        context = report_project / "docs" / "plans" / "US-042-context.md"
+        context.write_text(context.read_text(encoding="utf-8").replace("bdd: true", "bdd: false")
+                           .replace("phases: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]", "phases: [0, 2, 3, 4, 5, 7, 8, 9]"), encoding="utf-8")
+        assert vs.run_report(report_project, "US-042") == 0
+        assert "no incluye escenarios BDD" in self._report(report_project)
+
+    def test_sin_plantilla(self, report_project, monkeypatch):
+        monkeypatch.setattr(vs, "locate_report_template", lambda target: None)
+        assert vs.run_report(report_project, "US-042") == 1
+
+    def test_cli_sin_insumos(self, project):
+        import subprocess
+        import sys
+        for extra in ([], ["--check"]):
+            result = subprocess.run([sys.executable, str(SCRIPT), "--target", str(project), "--no-color",
+                                     "--report", "US-999", *extra], capture_output=True, text=True)
+            assert result.returncode == 1
