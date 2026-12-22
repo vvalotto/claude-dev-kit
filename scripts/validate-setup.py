@@ -30,11 +30,15 @@ Uso:
     # Puerta de calidad de código de una US (Fase 7)
     python validate-setup.py --quality US-001 [--accept cobertura="motivo"]
 
+    # Documentación de una US: docstrings públicos y CHANGELOG (Fase 8)
+    python validate-setup.py --docs US-001
+
 Autor: Victor Valotto
 Versión: 1.3.0
 """
 
 import sys
+import ast
 import json
 import os
 import re
@@ -1631,6 +1635,81 @@ def run_quality_check(target: Path, us_id: str, exceptions: List[str] = None) ->
     return 0
 
 
+# --- Documentación de la US (Fase 8) -----------------------------------------
+
+def missing_docstrings(source: str) -> List[str]:
+    """Elementos públicos sin docstring: módulo, clases, funciones y métodos (sin `_` inicial).
+
+    Devuelve 'nombre (línea N)'; las funciones anidadas y los métodos mágicos no se exigen."""
+    tree = ast.parse(source)
+    missing: List[str] = []
+    if tree.body and not ast.get_docstring(tree):
+        missing.append("módulo (línea 1)")
+
+    def visit(body: list, prefix: str) -> None:
+        for node in body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                if not node.name.startswith("_"):
+                    if not ast.get_docstring(node):
+                        missing.append(f"{prefix}{node.name} (línea {node.lineno})")
+                    if isinstance(node, ast.ClassDef):
+                        visit(node.body, f"{prefix}{node.name}.")
+
+    visit(tree.body, "")
+    return missing
+
+
+def changelog_mentions(text: str, us_id: str) -> bool:
+    """True si el CHANGELOG nombra la US (como palabra completa: US-4 no cuenta como US-42)."""
+    return re.search(rf"(?<![\w-]){re.escape(us_id)}(?![\w-])", text) is not None
+
+
+def run_docs_check(target: Path, us_id: str) -> int:
+    """Fase 8: docstrings públicos en los archivos del plan y entrada de la US en CHANGELOG.md."""
+    print(f"\n{Colors.BOLD}Documentación de {us_id}{Colors.NC}\n")
+    plan = target / "docs" / "plans" / f"{us_id}-plan.md"
+    if not plan.exists():
+        _line("error", str(plan), "no existe")
+        return 1
+    files = [f for f in plan_python_files(plan.read_text(encoding="utf-8"))
+             if not f.startswith("tests/") and not Path(f).name.startswith("test_")]
+    if not files:
+        _line("error", plan.name, "el plan no lista archivos .py de producción")
+        return 1
+    problems = 0
+    for rel in files:
+        path = target / rel
+        if not path.exists():
+            _line("error", rel, "listado en el plan pero no existe")
+            problems += 1
+            continue
+        try:
+            missing = missing_docstrings(path.read_text(encoding="utf-8"))
+        except SyntaxError as exc:
+            _line("error", rel, f"no se puede analizar: {exc}")
+            problems += 1
+            continue
+        if missing:
+            for item in missing:
+                _line("error", f"{rel}: {item}", "sin docstring")
+            problems += len(missing)
+        else:
+            _line("ok", rel, "docstrings completos")
+    changelog = target / "CHANGELOG.md"
+    if not changelog.exists():
+        _line("error", "CHANGELOG.md", "no existe")
+        problems += 1
+    elif not changelog_mentions(changelog.read_text(encoding="utf-8"), us_id):
+        _line("error", "CHANGELOG.md", f"sin entrada para {us_id}")
+        problems += 1
+    else:
+        _line("ok", "CHANGELOG.md", f"entrada de {us_id} presente")
+    if problems:
+        print(f"\n{Colors.RED}{problems} problema(s).{Colors.NC}")
+        return 1
+    return 0
+
+
 # =============================================================================
 # FUNCIÓN PRINCIPAL
 # =============================================================================
@@ -1780,6 +1859,13 @@ Exit codes:
         help='Con --quality: excepción aceptada por el usuario (pylint, cc, mi, cobertura, codeguard). Repetible'
     )
 
+    parser.add_argument(
+        '--docs',
+        metavar='US_ID',
+        default=None,
+        help='Docstrings públicos de los archivos de <US_ID>-plan.md y entrada de la US en CHANGELOG.md (Fase 8)'
+    )
+
     args = parser.parse_args()
 
     # Deshabilitar colores si se solicita
@@ -1787,7 +1873,7 @@ Exit codes:
         Colors.disable()
 
     # Modos del pipeline /implement-us: reemplazan la validación de instalación
-    if args.tools or args.context or args.feature or args.plan or args.edges or args.bdd_results or args.quality:
+    if args.tools or args.context or args.feature or args.plan or args.edges or args.bdd_results or args.quality or args.docs:
         manual = [int(n) for n in re.findall(r"\d+", args.manual)]
         exit_codes = []
         if args.tools:
@@ -1804,6 +1890,8 @@ Exit codes:
             exit_codes.append(run_bdd_check(args.target, args.bdd_results, args.criteria, args.junit, manual))
         if args.quality:
             exit_codes.append(run_quality_check(args.target, args.quality, args.accept))
+        if args.docs:
+            exit_codes.append(run_docs_check(args.target, args.docs))
         sys.exit(1 if any(exit_codes) else 0)
 
     try:

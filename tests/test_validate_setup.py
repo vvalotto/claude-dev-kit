@@ -1,6 +1,6 @@
 """
 Tests de scripts/validate-setup.py — modos --tools, --context, --feature, --plan (con --complete), --edges,
---bdd-results y --quality.
+--bdd-results, --quality y --docs.
 
 Cubre: parse_frontmatter, validate_context_data, run_context_check,
 _profile_test_plugins y run_tools_check.
@@ -954,3 +954,97 @@ class TestRunQuality:
         result = subprocess.run([sys.executable, str(SCRIPT), "--target", str(quality_project), "--no-color",
                                  "--quality", "US-999"], capture_output=True, text=True)
         assert result.returncode == 1
+
+
+# --- Documentación (Fase 8) --------------------------------------------------
+
+DOCUMENTED = '''"""Modulo."""
+
+
+class Producto:
+    """Producto."""
+
+    def __init__(self):
+        self.x = 1
+
+    def alta(self):
+        """Alta."""
+
+    def _privado(self):
+        pass
+
+
+def crear():
+    """Crea."""
+    def interna():
+        pass
+    return interna
+'''
+
+
+class TestMissingDocstrings:
+    def test_completo(self):
+        assert vs.missing_docstrings(DOCUMENTED) == []
+
+    def test_faltantes_publicos(self):
+        source = "class A:\n    def m(self):\n        pass\n\ndef f():\n    pass\n\ndef _p():\n    pass\n"
+        assert vs.missing_docstrings(source) == ["módulo (línea 1)", "A (línea 1)", "A.m (línea 2)", "f (línea 5)"]
+
+    def test_archivo_vacio_no_exige_docstring(self):
+        assert vs.missing_docstrings("") == []
+
+    def test_async_y_clase_privada(self):
+        source = '"""M."""\nasync def f():\n    pass\n\nclass _Oculta:\n    def m(self):\n        pass\n'
+        assert vs.missing_docstrings(source) == ["f (línea 2)"]
+
+
+class TestChangelogMentions:
+    def test_presente(self):
+        assert vs.changelog_mentions("- [US-042] Alta de producto", "US-042")
+
+    def test_palabra_completa(self):
+        assert not vs.changelog_mentions("- [US-0420] otra", "US-042")
+        assert not vs.changelog_mentions("- [XUS-042] otra", "US-042")
+
+    def test_ausente(self):
+        assert not vs.changelog_mentions("# Registro", "US-042")
+
+
+class TestRunDocsCheck:
+    @pytest.fixture
+    def docs_project(self, project):
+        (project / "docs" / "plans" / "US-042-plan.md").write_text(GOOD_PLAN, encoding="utf-8")
+        (project / "app").mkdir()
+        (project / "app" / "modelo.py").write_text(DOCUMENTED, encoding="utf-8")
+        (project / "app" / "controlador.py").write_text(DOCUMENTED, encoding="utf-8")
+        (project / "CHANGELOG.md").write_text("## [Sin publicar]\n- [US-042] Alta\n", encoding="utf-8")
+        return project
+
+    def test_ok(self, docs_project):
+        assert vs.run_docs_check(docs_project, "US-042") == 0
+
+    def test_docstring_faltante(self, docs_project):
+        (docs_project / "app" / "modelo.py").write_text("def f():\n    pass\n", encoding="utf-8")
+        assert vs.run_docs_check(docs_project, "US-042") == 1
+
+    def test_sin_changelog(self, docs_project):
+        (docs_project / "CHANGELOG.md").unlink()
+        assert vs.run_docs_check(docs_project, "US-042") == 1
+
+    def test_changelog_sin_la_us(self, docs_project):
+        (docs_project / "CHANGELOG.md").write_text("## [Sin publicar]\n", encoding="utf-8")
+        assert vs.run_docs_check(docs_project, "US-042") == 1
+
+    def test_archivo_inexistente(self, docs_project):
+        (docs_project / "app" / "controlador.py").unlink()
+        assert vs.run_docs_check(docs_project, "US-042") == 1
+
+    def test_sin_plan(self, project):
+        assert vs.run_docs_check(project, "US-042") == 1
+
+    def test_cli(self, docs_project):
+        import subprocess
+        import sys
+        result = subprocess.run([sys.executable, str(SCRIPT), "--target", str(docs_project), "--no-color",
+                                 "--docs", "US-042"], capture_output=True, text=True)
+        assert result.returncode == 0, result.stdout + result.stderr
