@@ -62,7 +62,7 @@ El comando revisa, según el perfil activo:
 | Plugins de test que declara el perfil (`pytest-qt`, `pytest-asyncio`, `pytest-flask`, …) | Fases 4 a 6 |
 | `git` | Fase 7 (alcance por archivos de la US); es un aviso, no bloquea |
 | `jq` | Lectura de JSON en las Fases 3 a 9; es un aviso, no bloquea |
-| `codeguard` | Solo si el proyecto lo usa (detecta `[tool.codeguard]` en `pyproject.toml` o el ejecutable instalado) |
+| `codeguard` | Primera opción para la puerta de calidad de la Fase 7. Se detecta si el ejecutable está instalado o el proyecto configura `[tool.codeguard]`; requiere Python 3.11 o superior |
 
 Interpretá el resultado:
 
@@ -70,8 +70,8 @@ Interpretá el resultado:
 
   > **🚫 STOP — Faltan herramientas.** Mostrale la lista al usuario y esperá a que las instale. Volvé a ejecutar el comando hasta que termine sin errores.
 
-- **Línea `CODEGUARD: detectado`:** informalo al usuario. Si indica que no quiere usarlo, registrá `codeguard: false`; si no, `codeguard: true`.
-- **Línea `CODEGUARD: no detectado`:** registrá `codeguard: false`.
+- **Línea `CODEGUARD: detectado`:** proponeselo al usuario como **primera opción** de la puerta de calidad de la Fase 7 (mide solo los archivos de la US). Si acepta, registrá `codeguard: true`; si prefiere `pylint` y `radon`, registrá `codeguard: false`. Si el comando avisó que requiere Python 3.11 o superior, decíselo antes de preguntar.
+- **Línea `CODEGUARD: no detectado`:** registrá `codeguard: false`; la Fase 7 usará `pylint` y `radon`.
 
 `pytest-bdd` no se verifica acá: se verifica en el Paso 4, una vez decidido si la HU lleva BDD.
 
@@ -93,7 +93,7 @@ Si no existe `pyproject.toml`, creá uno mínimo (`[tool.claude-dev-kit]` vacío
 | CC máximo por función | `[tool.claude-dev-kit.quality-gates]` → `cc_max` |
 | MI mínimo | `[tool.claude-dev-kit.quality-gates]` → `mi_min` |
 
-Con `codeguard: true`, la complejidad y la mantenibilidad se configuran en `[tool.codeguard]` según su documentación; no las dupliques en la sección del kit. El coverage sí va en `[tool.coverage.report]`, porque CodeGuard no lo mide.
+Con `codeguard: true`, el pylint mínimo y la complejidad se leen de `[tool.codeguard]` (`min_pylint_score`, `max_cyclomatic_complexity`, `max_line_length`); no los dupliques en las secciones de pylint ni del kit. El coverage sí va en `[tool.coverage.report]`, porque CodeGuard no lo mide.
 
 ### 3.2 Completar lo que falta con los valores sugeridos
 
@@ -112,7 +112,21 @@ print("coverage_min =", qg["coverage"]["min_percent"])
 PY
 ```
 
-Presentale al usuario **solo los valores que faltan**, junto con `max-line-length = 120` como valor sugerido, y pedile que los confirme o los ajuste. Esperá su respuesta. Después escribí en `pyproject.toml` únicamente las claves que faltaban, sin pisar las que ya estaban:
+Presentale al usuario **solo los valores que faltan**, junto con `max-line-length = 120` como valor sugerido, y pedile que los confirme o los ajuste. Esperá su respuesta. Después escribí en `pyproject.toml` únicamente las claves que faltaban, sin pisar las que ya estaban.
+
+Con `codeguard: true`:
+
+```toml
+[tool.codeguard]
+min_pylint_score = {pylint_min}
+max_cyclomatic_complexity = {cc_max}
+max_line_length = 120
+
+[tool.coverage.report]
+fail_under = {coverage_min}
+```
+
+Con `codeguard: false`:
 
 ```toml
 [tool.pylint.main]
@@ -145,7 +159,6 @@ markers = [
   "integration: tests de integración",
   "bdd: escenarios BDD",
 ]
-```
 
 [tool.coverage.run]
 branch = true
