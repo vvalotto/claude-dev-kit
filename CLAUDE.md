@@ -48,7 +48,7 @@ claude-dev-kitc/
 ├── scripts/validate-setup.py  # Verificación mecánica de cada fase (--tools, --context, --feature, --plan, --edges,
 │                              #   --bdd-results, --quality, --docs, --report) y de perfiles (--profile)
 ├── tests/                     # Suite de tests del framework
-└── gestion/                   # Tickets y progreso del proyecto
+└── gestion/                   # Plan del proyecto; tickets de la v1.x en gestion/archivo/
 ```
 
 ---
@@ -149,8 +149,8 @@ main                    # Releases de producción
 | Arquitectura del tracking | `docs/developer/architecture/tracking.md` |
 | Crear un skill custom | `docs/developer/contributing/creating-skills.md` |
 | Guía de usuario final | `docs/user/index.md` |
-| Hallazgos y mejoras pendientes | `docs/mejoras/hallazgos.md` |
-| Tickets y progreso | `gestion/` |
+| Hallazgos y mejoras pendientes | `docs/mejoras/hallazgos.md` (planes anteriores en `docs/mejoras/archivo/`) |
+| Tickets y progreso (historial v1.x) | `gestion/archivo/` |
 
 ---
 
