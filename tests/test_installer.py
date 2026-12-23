@@ -353,6 +353,21 @@ class TestRunValidation:
         result = installer.run_validation(tmp_path, dry_run=False)
         assert result is True
 
+    def _install_fake_validator(self, project_dir, exit_code):
+        script = project_dir / ".claude" / "scripts" / "validate-setup.py"
+        script.parent.mkdir(parents=True)
+        script.write_text(f"import sys\nprint('validando')\nsys.exit({exit_code})\n")
+
+    def test_validator_ok_returns_true(self, installer, tmp_path):
+        """Ejecuta el validador instalado en el proyecto y respeta su código de salida."""
+        self._install_fake_validator(tmp_path, 0)
+        assert installer.run_validation(tmp_path, dry_run=False) is True
+
+    def test_validator_failure_returns_false(self, installer, tmp_path):
+        """Un validador que falla hace fallar la instalación."""
+        self._install_fake_validator(tmp_path, 1)
+        assert installer.run_validation(tmp_path, dry_run=False) is False
+
 
 # =============================================================================
 # Tests: install (integración)

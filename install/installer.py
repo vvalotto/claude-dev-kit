@@ -22,6 +22,7 @@ Versión: 1.0.0
 import argparse
 import sys
 import shutil
+import subprocess
 import json
 from pathlib import Path
 from typing import Dict, List, Optional, Any
@@ -458,7 +459,7 @@ Este proyecto tiene instalado el Claude Dev Kit en `.claude/`.
             self.logger.info(f"{Colors.CYAN}[DRY-RUN] Validación omitida{Colors.NC}")
             return True
 
-        validate_script = self.kit_root.parent / 'scripts' / 'validate-setup.py'
+        validate_script = project_dir / '.claude' / 'scripts' / 'validate-setup.py'
 
         if not validate_script.exists():
             self.logger.warning(
@@ -470,9 +471,18 @@ Este proyecto tiene instalado el Claude Dev Kit en `.claude/`.
             f"\n{self.config['messages']['validation_running']}"
         )
 
-        # Por ahora, retornamos True ya que validate-setup.py se implementará después
-        # TODO: Ejecutar validate-setup.py cuando esté disponible
-        self.logger.info(f"{Colors.GREEN}✓ Validación pendiente (TICKET-014){Colors.NC}")
+        result = subprocess.run(
+            [sys.executable, str(validate_script), '--target', str(project_dir), '--no-color'],
+            capture_output=True, text=True
+        )
+        if result.stdout:
+            print(result.stdout)
+        if result.returncode != 0:
+            if result.stderr:
+                self.logger.error(result.stderr.strip())
+            return False
+
+        self.logger.info(f"{Colors.GREEN}✓ Validación completada{Colors.NC}")
         return True
 
     def install(
