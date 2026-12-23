@@ -109,6 +109,7 @@ print("pylint_min   =", qg["pylint"]["min_score"])
 print("cc_max       =", qg["cyclomatic_complexity"]["max_per_function"])
 print("mi_min       =", qg.get("maintainability_index", {}).get("min_score", "N/A"))
 print("coverage_min =", qg["coverage"]["min_percent"])
+print("pylint_disable =", qg["pylint"].get("disable_checks", []))
 PY
 ```
 
@@ -143,6 +144,13 @@ cc_max = {cc_max}
 mi_min = {mi_min}   # omitir si ningún nivel define maintainability_index
 ```
 
+Si el perfil sugiere `pylint_disable` (por ejemplo `too-few-public-methods`), mostralo junto con los demás valores. Con la confirmación del usuario, escribí también (con o sin CodeGuard, porque CodeGuard ejecuta pylint con la configuración del proyecto) solo los mensajes que el proyecto todavía no desactiva:
+
+```toml
+[tool.pylint.messages_control]
+disable = ["{mensaje_1}", "{mensaje_2}"]
+```
+
 > No desactives los mensajes de docstring faltante (`C0114`, `C0115`, `C0116`): el gate de Pylint debe medir también eso, y la Fase 8 pide docstrings.
 
 Esta decisión se toma **una sola vez por proyecto**: en las US siguientes los umbrales ya están en `pyproject.toml` y no se vuelven a preguntar.
@@ -163,6 +171,8 @@ markers = [
 [tool.coverage.run]
 branch = true
 ```
+
+Registrá además los marcadores que declara el perfil (`test_framework_config.markers` de `.claude/skills/implement-us/customizations/{PROFILE}.json`, en formato `"nombre: descripción"`), agregando solo los que falten en `markers`. **No agregues `--strict-markers`**: un proyecto con marcadores propios dejaría de correr.
 
 > `testpaths = ["tests"]` es intencional: abarca los tests unitarios, de integración y los `step_defs/` BDD (Fases 4 a 7). No lo restrinjas a un subdirectorio o quedarían afuera los tests BDD.
 
