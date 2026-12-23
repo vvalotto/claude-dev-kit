@@ -1,25 +1,41 @@
 # Fase 6: Validación BDD
 
-**Objetivo:** Ejecutar y validar que todos los escenarios BDD (Gherkin) generados en la Fase 1 pasan correctamente.
+**Objetivo:** Implementar los steps de los escenarios aprobados en la Fase 1 y verificar, de forma mecánica, que **todos** se ejecutan y pasan.
 
+> **📌 Instrucción de ejecución:** Seguir este archivo de arriba a abajo, en el orden en que aparecen los pasos. No saltar ni reordenar.
+
+**Principios**
+
+- BDD verifica el comportamiento **desde el punto de vista del usuario**, entrando por el **punto de entrada público** del sistema (UI, API o fachada). La Fase 5 verifica el uso entre módulos; esta, el comportamiento que prometen los criterios de aceptación.
+- Los módulos propios son reales; solo se sustituye el borde externo (red, terceros, reloj). Los `Then` verifican resultados **observables** en el punto de entrada, nunca atributos internos de las clases.
+- Un escenario que pytest nunca ejecutó no falla: no aparece. Por eso el cierre de la fase es un cruce mecánico entre el `.feature` y el JUnit, no la lectura del resumen de pytest.
 
 ---
 
-## 🔴 Acción Requerida — Verificar precondiciones
-
-Antes de comenzar esta fase, confirmá que existe el feature file generado en Fase 1:
+## Paso 1 🔴 — Verificar precondiciones
 
 ```bash
-ls tests/features/{US_ID}-*.feature
+python .claude/scripts/validate-setup.py --context {US_ID}
 ```
 
-Si no existe, **no avances** — completá la fase correspondiente primero.
+Leé `bdd` de `docs/plans/{US_ID}-context.md`:
+
+- `bdd: false` → esta fase **no aplica**. No ejecutes ningún otro paso y devolvé el control al orquestador (`skill.md`).
+- `bdd: true` → seguí.
+
+Si `docs/plans/{US_ID}-test-design.md` tiene la sección `## Verificación manual`, anotá los números de esos criterios como `{MANUAL}` (por ejemplo `3,5`). Si no existe la sección, `{MANUAL}` queda vacío y omitís `--manual` en los comandos siguientes.
+
+```bash
+python .claude/scripts/validate-setup.py --plan {US_ID} --criteria {M} --complete
+python .claude/scripts/validate-setup.py --feature {US_ID} --criteria {M} --manual {MANUAL}
+pytest -q
+```
+
+`{M}` es la cantidad de criterios de aceptación de la HU. Si alguno falla, **no avances**: volvé a la fase que corresponda.
 
 ---
 
-## 🔴 Acción Requerida — Iniciar tracking de fase
-
-Ejecutá como primera acción, antes de cualquier otra:
+## Paso 2 🔴 — Iniciar tracking
 
 ```bash
 python .claude/tracking/tracker_cli.py start-phase 6 "Validación BDD"
@@ -27,461 +43,117 @@ python .claude/tracking/tracker_cli.py start-phase 6 "Validación BDD"
 
 ---
 
-## Acción
+## Paso 3 — Cargar la configuración
 
-Ejecutar los escenarios BDD generados en la Fase 1, implementando los steps necesarios y validando que el comportamiento del sistema coincide con las especificaciones.
+Leé:
 
-**Framework:** pytest-bdd (Python) o equivalente según stack
-
----
-
-## Pasos de Validación
-
-### 1. Configurar pytest-bdd (si no existe)
-
-**Instalar dependencias:**
-```bash
-pip install pytest-bdd>=6.0.0
-```
-
-**Estructura de archivos:**
-```
-tests/
-├── features/                    # Archivos .feature (Gherkin)
-│   └── {US_ID}-*.feature       # Escenarios de la US
-├── step_defs/                   # Implementación de steps
-│   └── test_{feature}_steps.py
-└── conftest.py                  # Fixtures compartidos
-```
+1. `bdd_config` del perfil (`.claude/skills/implement-us/customizations/{profile}.json`). Toda clave que el perfil no defina se toma del `bdd_config` de `.claude/skills/implement-us/config.json`.
+2. El template de steps que indica `bdd_config.steps_template` (ruta relativa a `.claude/`): es la **estructura de referencia**; no lo copies literal.
+3. La guía de diseño del perfil (`design_guide`): punto de entrada público, clases base del proyecto.
+4. El `.feature` `tests/features/{US_ID}-{slug}.feature`: sus escenarios y su redacción exacta.
 
 ---
 
-### 2. Consultar template de steps del perfil activo
+## Paso 4 — Implementar los steps
 
-Antes de implementar los steps, verificá si el perfil activo define un template de referencia:
+Escribí `tests/step_defs/test_{slug}_steps.py` con:
 
-```bash
-cat .claude/skills/implement-us/customizations/{perfil}.json | jq '.bdd_config.steps_template'
-```
-
-Si existe un `steps_template` (ej. `templates/bdd/pyqt-steps.py` para PyQt), leelo como referencia estructural para:
-- Patrón de imports (`from pytest_bdd import given, when, then`)
-- Decoradores de steps (`@given`, `@when`, `@then`)
-- Fixtures utilizados en ese stack
-
-Si el perfil no define `steps_template`, usá el patrón estándar de pytest-bdd.
-
----
-
-### 3. Implementar steps de los escenarios
-
-Los escenarios BDD se componen de tres tipos de steps:
-
-- **Given:** Setup del contexto inicial (precondiciones)
-- **When:** Acciones que ejecuta el usuario o sistema
-- **Then:** Validaciones del resultado esperado (aserciones)
-
-La implementación de steps varía según el stack tecnológico.
-
----
-
-#### Ejemplos de Steps por Stack
-
-**PyQt/MVC - Steps con qtbot:**
 ```python
-# tests/step_defs/test_user_profile_steps.py
-import pytest
 from pytest_bdd import scenarios, given, when, then, parsers
-from PyQt6.QtCore import Qt
-from app.presentacion.paneles.user_profile.vista import UserProfileVista
-from app.presentacion.paneles.user_profile.controlador import UserProfileControlador
-from app.presentacion.paneles.user_profile.modelo import UserProfileModelo
 
-# Cargar escenarios
-scenarios('../features/{US_ID}-user-profile.feature')
-
-@pytest.fixture
-def context():
-    """Contexto compartido entre steps."""
-    return {}
-
-@pytest.fixture
-def user_profile_panel(qtbot, context):
-    """Panel de perfil de usuario completo."""
-    modelo = UserProfileModelo()
-    vista = UserProfileVista()
-    controlador = UserProfileControlador(modelo, vista)
-
-    qtbot.addWidget(vista)
-    vista.show()
-
-    context['controlador'] = controlador
-    context['vista'] = vista
-    context['modelo'] = modelo
-
-    return controlador
-
-@given("el panel de perfil de usuario está abierto")
-def panel_abierto(user_profile_panel):
-    """Panel está visible."""
-    assert user_profile_panel.vista.isVisible()
-
-@given(parsers.parse('el usuario tiene nombre "{nombre}" y edad {edad:d}'))
-def usuario_con_datos(user_profile_panel, nombre, edad):
-    """Usuario con datos iniciales."""
-    nuevo_modelo = user_profile_panel.modelo.replace(nombre=nombre, edad=edad)
-    user_profile_panel.actualizar_modelo(nuevo_modelo)
-
-@when(parsers.parse('el usuario ingresa "{texto}" en el campo nombre'))
-def ingresar_nombre(qtbot, context, texto):
-    """Usuario escribe en campo nombre."""
-    vista = context['vista']
-    vista.input_nombre.clear()
-    qtbot.keyClicks(vista.input_nombre, texto)
-
-@when("el usuario hace clic en el botón Guardar")
-def clic_guardar(qtbot, context):
-    """Usuario hace clic en guardar."""
-    vista = context['vista']
-    qtbot.mouseClick(vista.btn_guardar, Qt.MouseButton.LeftButton)
-
-@then(parsers.parse('el sistema muestra el nombre "{nombre}"'))
-def valida_nombre_mostrado(context, nombre):
-    """Validar nombre en la vista."""
-    vista = context['vista']
-    assert vista.label_nombre.text() == nombre
-
-@then(parsers.parse('el modelo tiene edad {edad:d}'))
-def valida_edad_modelo(context, edad):
-    """Validar edad en el modelo."""
-    modelo = context['modelo']
-    assert modelo.edad == edad
+scenarios('../features/{US_ID}-{slug}.feature')
 ```
+
+`scenarios(...)` enlaza **todos** los escenarios del archivo; no uses un `@scenario` por escenario, porque un escenario nuevo o renombrado quedaría sin enlazar sin avisar.
+
+Reglas:
+
+- Cada step coincide con la redacción exacta del `.feature`. Los pasos repetidos entre escenarios se reutilizan; los compartidos entre features van en `tests/step_defs/conftest.py`.
+- `Given` prepara el estado por el punto de entrada o con fixtures; `When` ejecuta la acción del usuario; `Then` verifica lo que el usuario puede observar (texto en pantalla, código HTTP y cuerpo, archivo producido).
+- El estado compartido entre steps vive en una fixture `context`; los escenarios son independientes entre sí.
+- Qt en modo offscreen (`QT_QPA_PLATFORM=offscreen`); las esperas se hacen con `qtbot.waitSignal`, nunca con `sleep`.
+- Los criterios de `{MANUAL}` no tienen escenario: no los implementes acá.
 
 ---
 
-**FastAPI - Steps con TestClient:**
-```python
-# tests/step_defs/test_user_api_steps.py
-import pytest
-from pytest_bdd import scenarios, given, when, then, parsers
-from fastapi.testclient import TestClient
-from app.main import app
-
-scenarios('../features/{US_ID}-user-api.feature')
-
-@pytest.fixture
-def context():
-    """Contexto compartido."""
-    return {'response': None, 'user_id': None}
-
-@pytest.fixture
-def api_client():
-    """Cliente HTTP de testing."""
-    return TestClient(app)
-
-@given("el sistema está operativo")
-def sistema_operativo(api_client):
-    """API responde."""
-    response = api_client.get("/health")
-    assert response.status_code == 200
-
-@given(parsers.parse('existe un usuario con email "{email}"'))
-def usuario_existente(api_client, context, email, test_db):
-    """Crear usuario en DB."""
-    from app.models.user import User
-    user = User(email=email, nombre="Usuario Test", edad=25)
-    test_db.add(user)
-    test_db.commit()
-    context['user_id'] = user.id
-
-@when(parsers.parse('se envía una petición POST a "/users" con email "{email}"'))
-def crear_usuario(api_client, context, email):
-    """POST para crear usuario."""
-    response = api_client.post(
-        "/api/v1/users",
-        json={"email": email, "nombre": "Nuevo Usuario", "edad": 30}
-    )
-    context['response'] = response
-
-@when(parsers.parse('se envía una petición GET a "/users/{user_id}"'))
-def obtener_usuario(api_client, context):
-    """GET para obtener usuario."""
-    user_id = context['user_id']
-    response = api_client.get(f"/api/v1/users/{user_id}")
-    context['response'] = response
-
-@then(parsers.parse("el sistema responde con código {status_code:d}"))
-def valida_status_code(context, status_code):
-    """Validar código de respuesta."""
-    assert context['response'].status_code == status_code
-
-@then(parsers.parse('la respuesta incluye el campo "{campo}"'))
-def valida_campo_respuesta(context, campo):
-    """Validar que campo existe en respuesta."""
-    data = context['response'].json()
-    assert campo in data
-
-@then(parsers.parse('el email es "{email}"'))
-def valida_email(context, email):
-    """Validar email en respuesta."""
-    data = context['response'].json()
-    assert data['email'] == email
-```
-
----
-
-**Generic Python - Steps para lógica de negocio:**
-```python
-# tests/step_defs/test_calculator_steps.py
-import pytest
-from pytest_bdd import scenarios, given, when, then, parsers
-from app.calculator import Calculator
-
-scenarios('../features/{US_ID}-calculator.feature')
-
-@pytest.fixture
-def context():
-    """Contexto compartido."""
-    return {'calculator': None, 'result': None, 'error': None}
-
-@given("una calculadora nueva")
-def calculadora_nueva(context):
-    """Instanciar calculadora."""
-    context['calculator'] = Calculator()
-
-@given(parsers.parse('la calculadora tiene el valor {valor:d}'))
-def calculadora_con_valor(context, valor):
-    """Calculadora con valor inicial."""
-    context['calculator'] = Calculator(initial_value=valor)
-
-@when(parsers.parse('se suma {a:d} y {b:d}'))
-def sumar(context, a, b):
-    """Ejecutar suma."""
-    calc = context['calculator']
-    context['result'] = calc.add(a, b)
-
-@when(parsers.parse('se divide {a:d} entre {b:d}'))
-def dividir(context, a, b):
-    """Ejecutar división."""
-    calc = context['calculator']
-    try:
-        context['result'] = calc.divide(a, b)
-    except ZeroDivisionError as e:
-        context['error'] = str(e)
-
-@then(parsers.parse('el resultado es {esperado:d}'))
-def valida_resultado(context, esperado):
-    """Validar resultado."""
-    assert context['result'] == esperado
-
-@then(parsers.parse('se obtiene un error "{mensaje}"'))
-def valida_error(context, mensaje):
-    """Validar error."""
-    assert context['error'] is not None
-    assert mensaje in context['error']
-```
-
----
-
-### 3. Ejecutar escenarios BDD
-
-**Comandos de ejecución:**
+## Paso 5 🔴 — Ejecutar
 
 ```bash
-# Ejecutar todos los escenarios de la US (via step_defs que cargan los features)
-pytest tests/step_defs/ -v
-
-# Ejecutar con output detallado
-pytest tests/step_defs/ -v -s
-
-# Ejecutar escenario específico por nombre
-pytest tests/step_defs/ -k "nombre del escenario" -v
-
-# Generar reporte JUnit (para CI/CD)
-pytest tests/step_defs/ -v --junit-xml=reports/bdd-results.xml
+pytest tests/step_defs/ -q --junit-xml=reports/bdd-results.xml
+pytest -q
 ```
 
-> pytest-bdd descubre los escenarios a través de los archivos de step_defs que importan `scenarios(...)`. Los features residen en `tests/features/` y los steps en `tests/step_defs/`.
-
-**Ejemplo de output exitoso:**
-```
-tests/step_defs/test_user_profile_steps.py::Usuario puede ver su perfil PASSED
-tests/step_defs/test_user_profile_steps.py::Usuario puede editar su nombre PASSED
-tests/step_defs/test_user_profile_steps.py::Sistema valida edad mínima PASSED
-
-3 scenarios passed, 0 failed, 0 skipped
-```
+La segunda corrida confirma que BDD no rompió las fases anteriores.
 
 ---
 
-### 4. Validar que TODOS los escenarios pasan
-
-**Criterio de éxito:** 100% de escenarios deben pasar.
-
-**Si algún escenario falla:**
-
-1. **Analizar el error:**
-   ```
-   FAILED tests/features/US-042-user-profile.feature::Usuario puede editar su nombre
-
-   Step failed: When el usuario ingresa "Juan" en el campo nombre
-   AssertionError: assert 'campo_nombre' not found
-   ```
-
-2. **Diagnosticar:**
-   - ¿El step está bien implementado?
-   - ¿El componente tiene un bug?
-   - ¿El escenario está mal escrito?
-
-3. **Corregir:**
-   - Si es bug en componente → volver a Fase 3 (Implementación)
-   - Si es step mal implementado → corregir step
-   - Si es escenario mal escrito → ajustar .feature
-
-4. **Re-ejecutar hasta que todos pasen**
-
----
-
-## Tips de Implementación de Steps
-
-### Usar parsers para parametrizar
-
-```python
-from pytest_bdd import parsers
-
-# String parameter
-@when(parsers.parse('el usuario ingresa "{texto}"'))
-def step(texto):
-    pass
-
-# Integer parameter
-@when(parsers.parse('el usuario tiene {edad:d} años'))
-def step(edad):
-    pass
-
-# Float parameter
-@when(parsers.parse('la temperatura es {temp:f} grados'))
-def step(temp):
-    pass
-```
-
----
-
-### Reutilizar fixtures entre steps
-
-```python
-@pytest.fixture
-def context():
-    """Contexto mutable compartido entre steps."""
-    return {}
-
-@given("contexto inicial")
-def setup(context):
-    context['dato'] = "valor"
-
-@when("acción")
-def action(context):
-    # Acceder a dato guardado en given
-    assert context['dato'] == "valor"
-```
-
----
-
-### Organizar steps por feature
-
-```
-tests/
-├── features/
-│   ├── US-042-user-profile.feature
-│   └── US-043-user-settings.feature
-└── step_defs/
-    ├── test_user_profile_steps.py  # Steps para US-042
-    └── test_user_settings_steps.py # Steps para US-043
-```
-
----
-
-### Steps compartidos (conftest.py)
-
-Para steps que se reutilizan en múltiples features:
-
-```python
-# tests/step_defs/conftest.py
-from pytest_bdd import given, when, then
-
-@given("el sistema está operativo")
-def sistema_operativo():
-    """Step compartido."""
-    pass
-
-@then("no hay errores")
-def sin_errores():
-    """Step compartido."""
-    pass
-```
-
----
-
-## Integración con CI/CD
-
-Generar reportes para pipeline (se ejecutan sobre `tests/step_defs/`, que es donde pytest-bdd carga los escenarios):
+## Paso 6 🔴 — Cruzar el feature con los resultados
 
 ```bash
-# JUnit XML (Jenkins, GitLab CI) — no requiere plugins extra
-pytest tests/step_defs/ --junit-xml=reports/bdd-junit.xml
-
-# HTML report (más legible) — requiere: pip install pytest-html
-pytest tests/step_defs/ --html=reports/bdd-report.html --self-contained-html
-
-# JSON report (procesamiento automatizado) — requiere: pip install pytest-json-report
-pytest tests/step_defs/ --json-report --json-report-file=reports/bdd-report.json
+python .claude/scripts/validate-setup.py --bdd-results {US_ID} --criteria {M} --manual {MANUAL}
 ```
+
+Comprueba que:
+
+- cada `Scenario:` del `.feature` aparece ejecutado en el JUnit (un escenario ausente significa que no se enlazó o no corrió);
+- ninguno falló, dio error ni quedó saltado;
+- cada `AC1…AC{M}` (salvo los de `{MANUAL}`) tiene al menos un escenario pasando.
+
+Si falla, seguí con el Paso 7. No avances hasta que pase.
 
 ---
 
+## Paso 7 — Diagnosticar fallos
+
+Leé el mensaje completo del escenario fallido y ubicá el origen:
+
+- **La implementación no cumple el escenario** → reabrí la tarea (`- [ ] T{n}`) y volvé a la Fase 3.
+- **El step está mal escrito** (redacción que no coincide, fixture incorrecta) → corregilo acá.
+- **El escenario está mal redactado o es ambiguo** → proponele el cambio al usuario. Cualquier modificación del `.feature` debe volver a pasar `validate-setup.py --feature {US_ID} --criteria {M} --manual {MANUAL}` y contar con su **[aprobar]**. Si el cambio toca la lógica de la HU, volvé a la Fase 1.
+
+Repetí los Pasos 5 y 6. Si tras 2 intentos de corrección sigue fallando, informá al usuario antes de continuar.
+
+---
+
+## Paso 8 🔴 — STOP — Presentar y obtener aprobación
+
+Presentá al usuario:
+
+- la tabla `ACn → escenario → resultado`, tomada del JUnit;
+- los criterios de verificación manual (`{MANUAL}`) con el procedimiento de `## Verificación manual`, para que los confirme;
+- el resultado de `pytest -q`.
+
+Pedí una de estas tres respuestas (vocabulario común, ver `conventions.md`):
+
+- **[aprobar]** — se avanza; si hay criterios manuales, incluye su confirmación.
+- **[ajustar {indicación}]** — modificá, repetí los Pasos 5 y 6 y volvé a presentar.
+- **[rechazar]** — preguntá el motivo y volvé al Paso 4, o a la Fase 3 si el problema está en la implementación.
+
+Cualquier otra respuesta no se interpreta: preguntá cuál de las tres opciones corresponde. Solo **[aprobar]** avanza.
 
 ---
 
 ## ✅ Checklist de Salida
 
-Antes de avanzar a Fase 7, confirmá que:
-- [ ] Todos los escenarios BDD pasan: `pytest tests/step_defs/ -v`
-- [ ] Ningún escenario en estado SKIP o FAILED
-- [ ] Tracking de Fase 6 cerrado
+- [ ] `validate-setup.py --bdd-results {US_ID} --criteria {M}` pasó sin errores.
+- [ ] `pytest -q` pasa completo.
+- [ ] Los steps entran por el punto de entrada público y verifican resultados observables.
+- [ ] Los criterios de verificación manual fueron confirmados por el usuario (si hay).
+- [ ] El usuario respondió **[aprobar]**.
 
-## 🔴 Acción Requerida — Cerrar tracking
+Si algún ítem queda sin marcar, no cierres la fase.
+
+---
+
+## Paso 9 🔴 — Cerrar tracking
 
 ```bash
 python .claude/tracking/tracker_cli.py end-phase 6
 ```
 
----
-
-## 🚫 Si esta fase falla — Protocolo de recuperación
-
-**Síntoma:** Uno o más escenarios BDD fallan o están en SKIP.
-
-**Protocolo:**
-1. Leé el output completo del error del escenario fallido
-2. Identificá el origen del fallo:
-   - **La implementación no cumple el escenario** → volvé a Fase 3 a corregir el código
-   - **El escenario está mal redactado o es ambiguo** → editá `tests/features/{US_ID}-*.feature` directamente, mostrá el cambio al usuario para aprobación y re-ejecutá. Si el cambio implica revisar la lógica de la HU, volvé a Fase 1.
-   - **El step definition está mal implementado** → corregí el step en esta fase
-3. Re-ejecutá todos los escenarios: `pytest tests/step_defs/ -v`
-4. No avances a Fase 7 hasta que **todos** los escenarios estén en verde
-5. Si después de 2 intentos la fase sigue fallando, informá al usuario
+Informá en una línea: `✅ Fase 6 completa: {N} escenarios pasando para {M} criterios`. Devolvé el control al orquestador (`skill.md`), que decide la próxima fase.
 
 ---
 
-## Resumen de la Fase
-
-Al finalizar esta fase:
-
-✅ Todos los escenarios BDD de la Fase 1 implementados como tests
-✅ Steps correctamente implementados según el stack
-✅ 100% de escenarios pasando (verde)
-✅ Validación de que el sistema cumple con las especificaciones
-✅ Comportamiento esperado documentado y testeado
-
-**Próxima fase:** Fase 7 - Quality Gates
+**Fase anterior:** [Fase 5: Tests de Integración](./phase-5-integration-tests.md)
+**Siguiente fase:** [Fase 7: Quality Gates](./phase-7-quality-gates.md)

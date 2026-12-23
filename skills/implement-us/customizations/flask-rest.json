@@ -9,8 +9,8 @@
     "version": "1.0.0",
     "author": "Claude Dev Kit",
     "created": "2026-02-13",
-    "target_stack": "Flask 2.0+ / 3.0+ + Python 3.8+",
-    "architecture": "Layered Architecture (Servicios → General → Datos)",
+    "target_stack": "Flask 2.0+ / 3.0+ + Python 3.10+",
+    "architecture": "Layered Architecture (Servicios → General ← Datos): general es el centro y no importa a nadie",
     "reference_project": "app_termostato (100% coverage, Pylint 8.41/10)"
   },
 
@@ -19,8 +19,8 @@
   "variables": {
     "architecture_pattern": {
       "default": "layered",
-      "description": "Arquitectura en capas: Servicios (API) → General (Domain) → Datos (Data Access)",
-      "available": ["layered", "clean-architecture"],
+      "description": "Arquitectura en capas: Servicios (API) y Datos (Data Access) dependen de General (Domain), que no importa a nadie",
+      "available": ["layered"],
       "layers": {
         "servicios": "API Layer (Flask endpoints, routing, blueprints)",
         "general": "Domain Layer (Business logic, core models)",
@@ -68,10 +68,7 @@
         "general": "app/general/{name}/",
         "datos": "app/datos/{name}/"
       },
-      "alternative": {
-        "feature_based": "app/features/{name}/{layer}/",
-        "recommended": "layer_based (estándar Flask)"
-      }
+      "recommended": "layer_based es la única estructura que define este perfil (estándar Flask)"
     },
     "test_framework": {
       "default": "pytest + Flask test client",
@@ -88,42 +85,6 @@
         "context": "with app.test_request_context(): ..."
       }
     },
-    "base_class": {
-      "default": "ABC",
-      "description": "Clase base según el tipo de componente",
-      "by_component": {
-        "repository": "abc.ABC (interfaces abstractas)",
-        "model": "dataclass o class (domain models)",
-        "service": "object (services sin base class)",
-        "mapper": "object (mappers sin base class)",
-        "config": "object (Flask config objects)"
-      },
-      "imports": {
-        "abc": "from abc import ABC, abstractmethod",
-        "dataclass": "from dataclasses import dataclass"
-      }
-    },
-    "domain_context": {
-      "default": "servicios",
-      "description": "Contexto de dominio para APIs REST Flask",
-      "contexts": {
-        "servicios": "API/Presentation layer (Flask blueprints)",
-        "general": "Domain/Business layer",
-        "datos": "Data/Infrastructure layer"
-      },
-      "current_layer": "servicios"
-    },
-    "project_root": {
-      "default": "app/",
-      "description": "Raíz del proyecto Flask (directorio app/)",
-      "structure": {
-        "servicios": "app/servicios/",
-        "general": "app/general/",
-        "datos": "app/datos/",
-        "config": "config.py (root level)",
-        "main": "app/__init__.py (application factory)"
-      }
-    },
     "async_support": {
       "default": false,
       "description": "Flask es sync por defecto (usa threading, no async/await)",
@@ -137,6 +98,29 @@
     "api_feature": {
       "description": "Feature completo con arquitectura en capas (servicios-general-datos)",
       "base_path": "app/",
+      "implementation_order": [
+        "Model",
+        "Exceptions",
+        "RepositoryInterface",
+        "RepositoryImplementation",
+        "Mapper",
+        "Service",
+        "Api",
+        "Errors",
+        "Registration"
+      ],
+      "_comment_order": "El orden es obligatorio: cada elemento depende del anterior. Incluir solo los que la US necesita, respetando el orden. Service, Mapper, Exceptions y Errors son opcionales.",
+      "order_to_files": {
+        "Model": "general.modelo",
+        "Exceptions": "general.exceptions",
+        "RepositoryInterface": "general.repositorio",
+        "RepositoryImplementation": "datos.implementacion",
+        "Mapper": "datos.mapper",
+        "Service": "general.service",
+        "Api": "servicios.api",
+        "Errors": "servicios.errors",
+        "Registration": "servicios.registration"
+      },
       "layers": {
         "servicios": {
           "path": "app/servicios/{feature}/",
@@ -144,7 +128,7 @@
           "files": {
             "api": {
               "filename": "api.py",
-              "class_name": "{FeatureName}Blueprint",
+              "instance": "bp = Blueprint('{feature}', __name__, url_prefix='/api/{feature}')",
               "pattern": "Flask Blueprint pattern",
               "responsibilities": [
                 "Definir rutas HTTP con @app.route o @bp.route",
@@ -173,26 +157,34 @@
               "description": "Error handlers específicos del feature o globales",
               "pattern": "Custom exceptions + @app.errorhandler decorators",
               "responsibilities": [
-                "Definir custom exceptions (NotFoundError, ValidationError)",
+                "Traducir a HTTP las excepciones de dominio definidas en general/{feature}/exceptions.py",
                 "Registrar error handlers (@app.errorhandler)",
                 "Formatear error responses (jsonify error details)",
                 "HTTP status codes apropiados (404, 400, 500)"
               ],
               "example_code": [
-                "class NotFoundError(Exception):",
-                "    pass",
+                "from app.general.{feature}.exceptions import NotFoundError",
                 "",
                 "@app.errorhandler(NotFoundError)",
                 "def handle_not_found(error):",
                 "    return jsonify({'error': str(error)}), 404"
               ],
               "optional": true
+            },
+            "registration": {
+              "filename": "app/__init__.py",
+              "description": "Application factory: se modifica (no se crea) para registrar el blueprint y los error handlers del feature",
+              "responsibilities": [
+                "app.register_blueprint(bp) con prefijo /api/...",
+                "Registrar los error handlers del feature",
+                "Elegir e inyectar la implementación del repositorio (o delegarlo en el Configurador)"
+              ]
             }
           }
         },
         "general": {
           "path": "app/general/{feature}/",
-          "description": "Domain Layer - Business logic y modelos de dominio",
+          "description": "Domain Layer - Business logic, modelos de dominio, interfaz del repositorio (puerto) y excepciones",
           "files": {
             "modelo": {
               "filename": "{feature}.py",
@@ -236,13 +228,7 @@
                 "Validaciones cross-entity"
               ],
               "optional": true
-            }
-          }
-        },
-        "datos": {
-          "path": "app/datos/{feature}/",
-          "description": "Data Access Layer - Persistencia y repositorios",
-          "files": {
+            },
             "repositorio": {
               "filename": "repositorio.py",
               "class_name": "{FeatureName}Repository",
@@ -273,9 +259,25 @@
                 "        pass"
               ]
             },
+            "exceptions": {
+              "filename": "exceptions.py",
+              "description": "Excepciones propias del feature (por ejemplo NotFoundError, ValidationError)",
+              "responsibilities": [
+                "Definir las excepciones de dominio del feature",
+                "Sin dependencias de flask",
+                "Se traducen a HTTP en servicios/errors.py"
+              ],
+              "optional": true
+            }
+          }
+        },
+        "datos": {
+          "path": "app/datos/{feature}/",
+          "description": "Data Access Layer - Implementaciones concretas del repositorio y mappers",
+          "files": {
             "implementacion": {
               "filename": "{storage_type}.py",
-              "description": "Implementación concreta del repositorio",
+              "description": "Implementación concreta del repositorio: implementa la ABC definida en app/general/{feature}/repositorio.py",
               "examples": {
                 "memoria": "memoria.py - In-memory storage (list, dict)",
                 "persistidor": "persistidor_json.py - JSON file persistence",
@@ -401,8 +403,8 @@
         "requires": ["client fixture"]
       },
       "bdd_tests": {
-        "path": "tests/bdd/",
-        "description": "Tests BDD con pytest-bdd",
+        "path": "tests/step_defs/",
+        "description": "Step definitions de pytest-bdd (los .feature están en tests/features/)",
         "markers": ["bdd"]
       }
     },
@@ -641,65 +643,28 @@
     }
   },
 
-  "_comment_quality_gates": "Quality gates ajustados para Flask REST APIs",
+  "_comment_quality_gates": "Valores SUGERIDOS para Flask REST APIs: el umbral vigente vive en pyproject.toml del proyecto (se confirma en Fase 0). CodeGuard no depende del perfil: se detecta en el entorno.",
 
   "quality_gates": {
     "pylint": {
-      "enabled": true,
       "min_score": 8.0,
-      "config_file": ".pylintrc",
       "disable_checks": [
         "too-few-public-methods",
-        "invalid-name",
-        "missing-module-docstring"
-      ],
-      "notes": "Score 8.0+ indica código mantenible. Proyecto real (app_termostato): 8.41/10"
+        "invalid-name"
+      ]
     },
     "cyclomatic_complexity": {
-      "enabled": true,
-      "max_per_function": 10,
-      "tool": "radon cc",
-      "command": "radon cc app/ -a -nb",
-      "threshold_grades": {
-        "A": "1-5 (simple)",
-        "B": "6-10 (moderado)",
-        "C": "11-20 (complejo - refactorizar)",
-        "D": "21+ (muy complejo - dividir)"
-      },
-      "notes": "CC <= 10 es el estándar. Proyecto real (app_termostato): CC promedio 1.75"
+      "max_per_function": 10
     },
     "maintainability_index": {
-      "enabled": true,
-      "min_score": 25,
-      "tool": "radon mi",
-      "command": "radon mi app/ -nb",
-      "grades": {
-        "A": "20-100 (altamente mantenible)",
-        "B": "10-19 (moderadamente mantenible)",
-        "C": "0-9 (difícil de mantener)"
-      },
-      "notes": "MI >= 25 recomendado para APIs. Proyecto real (app_termostato): MI 92.21/100"
+      "min_score": 25
     },
     "coverage": {
-      "enabled": true,
-      "min_percent": 95.0,
-      "tool": "pytest-cov",
-      "command": "pytest --cov=app --cov-report=term-missing --cov-fail-under=95",
-      "exclusions": [
-        "__init__.py files",
-        "Config classes",
-        "if __name__ == '__main__' blocks"
-      ],
-      "notes": "95%+ coverage para APIs REST. Proyecto real (app_termostato): 100%"
-    },
-    "type_checking": {
-      "enabled": true,
-      "tool": "mypy",
-      "command": "mypy app/ --ignore-missing-imports",
-      "strictness": "moderate",
-      "notes": "Type hints mejoran mantenibilidad (opcional pero recomendado)"
+      "min_percent": 95.0
     }
   },
+
+  "design_guide": "guides/flask-rest.md",
 
   "_comment_design_patterns": "Patrones de diseño recomendados para Flask REST",
 
@@ -719,7 +684,7 @@
         "Intercambiable capa de datos (memoria → JSON → DB)"
       ],
       "rules": [
-        "Dependencias van hacia adentro: servicios → general → datos",
+        "Dependencias van hacia el centro: servicios → general y datos → general; general no importa a nadie",
         "Domain layer NO importa Flask",
         "Data layer NO conoce HTTP/REST",
         "Comunicación entre capas via interfaces (ABC)"
@@ -840,7 +805,6 @@
     }
   },
 
-  "_comment_documentation": "Documentación recomendada para Flask REST APIs",
 
   "documentation": {
     "openapi_swagger": {
@@ -922,11 +886,7 @@
 
   "snippets": {
     "integration_checklist": "- [ ] Blueprint registrado en aplicación\n- [ ] Rutas configuradas\n- [ ] Validación de requests implementada",
-    "architecture_code_blocks": "### Blueprint Registration\n\n```python\n# En __init__.py o app.py\nfrom .blueprints import {blueprint_name}\n\napp.register_blueprint(\n    {blueprint_name}.bp,\n    url_prefix='/{URL_PREFIX}'\n)\n```\n\n### Route Definition\n\n```python\n# En blueprint\n@bp.route('/{ROUTE_PATH}', methods=['GET'])\ndef {route_name}():\n    service = {SERVICE_CLASS}()\n    return jsonify(service.{method_name}())\n```",
-    "manual_testing_specifics": "### Pruebas con Cliente HTTP\n\n- [x] Endpoints responden correctamente\n- [x] Validación de schemas funciona\n- [x] Códigos de estado HTTP correctos\n- [x] Manejo de errores validado\n\n### Pruebas de Integración API\n\n- [x] Autenticación funciona (si aplica)\n- [x] CORS configurado correctamente\n- [x] Base de datos persiste correctamente",
     "test_imports": "from flask import json\nfrom unittest.mock import Mock, patch\nfrom dataclasses import replace",
-    "test_signals_class": "",
-    "test_integration_class": "class TestIntegracion:\n    \"\"\"Tests de integración de endpoints.\"\"\"\n\n    @pytest.fixture\n    def client(self):\n        \"\"\"Cliente de test de Flask.\"\"\"\n        app.config['TESTING'] = True\n        with app.test_client() as client:\n            yield client\n\n    def test_endpoint_completo(self, client):\n        \"\"\"Test de endpoint end-to-end.\"\"\"\n        response = client.get('/{ENDPOINT_PATH}')\n\n        assert response.status_code == 200\n        data = json.loads(response.data)\n        assert data == expected_data\n\n",
     "test_fixtures": "@pytest.fixture\ndef mock_dependencia():\n    \"\"\"Mock de dependencia externa.\"\"\"\n    mock = Mock()\n    mock.metodo.return_value = valor_esperado\n    return mock\n\n\n@pytest.fixture\ndef app_context():\n    \"\"\"Contexto de aplicación Flask.\"\"\"\n    with app.app_context():\n        yield"
   }
 }

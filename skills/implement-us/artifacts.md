@@ -1,115 +1,98 @@
 # Mapa de Artefactos — implement-us
 
-Este archivo es la **fuente de verdad** para todas las rutas y nombres de archivos generados durante la ejecución del skill `/implement-us`.
-
-Cada fase que genera o consume un artefacto debe referenciar este mapa en lugar de definir rutas de forma ad-hoc.
+Fuente de verdad de las **rutas** que el skill `/implement-us` lee y escribe. Las fases y el orquestador citan este mapa en vez de definir rutas por su cuenta. Si una ruta cambia, se cambia acá.
 
 ---
 
-## Estructura de Directorios
+## Estructura
 
 ```
 {PROJECT_ROOT}/
-├── tests/
-│   ├── features/
-│   │   └── {US_ID}-{nombre}.feature
-│   └── step_defs/
+├── pyproject.toml                      # umbrales de calidad y configuración de herramientas (entrada, no artefacto)
+├── CHANGELOG.md  README.md             # Fase 8
+├── {architecture_doc}                  # documento de arquitectura del proyecto (ruta en el contexto)
 ├── docs/
 │   ├── plans/
-│   │   ├── PROJECT-CONTEXT.md      # opcional — generado por /adapt-project
+│   │   ├── PROJECT-CONTEXT.md          # opcional, de /adapt-project
+│   │   ├── {US_ID}-us.md               # copia de la HU cuando la fuente es externa
 │   │   ├── {US_ID}-context.md
-│   │   └── {US_ID}-plan.md
-│   └── reports/
-│       └── {US_ID}-report.md
-└── quality/
-    └── reports/
-        ├── {US_ID}-pylint.json
-        ├── {US_ID}-cc.json
-        ├── {US_ID}-mi.json
-        ├── {US_ID}-coverage.json
-        ├── {US_ID}-coverage-html/
-        └── {US_ID}-quality.json
+│   │   ├── {US_ID}-plan.md
+│   │   └── {US_ID}-test-design.md
+│   └── reports/{US_ID}-report.md
+├── tests/
+│   ├── features/{US_ID}-{slug}.feature
+│   ├── step_defs/test_{slug}_steps.py
+│   ├── unit/   integration/            # estructura interna según el perfil
+├── reports/bdd-results.xml             # JUnit de la Fase 6 (transitorio)
+├── quality/reports/{US_ID}-quality.json
+└── .claude/tracking/{US_ID}-tracking.json
 ```
 
----
-
-## Tabla de Artefactos
-
-| Artefacto | Ruta | Generado en | Consumido en |
-|-----------|------|-------------|--------------|
-| Contexto de proyecto (opcional) | `docs/plans/PROJECT-CONTEXT.md` | `/adapt-project` (una vez, no por US) | Fase 0 de cada US |
-| Archivo de contexto | `docs/plans/{US_ID}-context.md` | Fase 0 | Fases 1–9 |
-| Feature BDD | `tests/features/{US_ID}-{nombre}.feature` | Fase 1 | Fase 6 |
-| Plan de implementación | `docs/plans/{US_ID}-plan.md` | Fase 2 | Fases 3, 9 |
-| Reporte Pylint | `quality/reports/{US_ID}-pylint.json` | Fase 7 | Fase 9 |
-| Reporte CC | `quality/reports/{US_ID}-cc.json` | Fase 7 | Fase 9 |
-| Reporte MI | `quality/reports/{US_ID}-mi.json` | Fase 7 | Fase 9 |
-| Reporte Coverage | `quality/reports/{US_ID}-coverage.json` | Fase 7 | Fase 9 |
-| Coverage HTML | `quality/reports/{US_ID}-coverage-html/` | Fase 7 | — (revisión manual) |
-| Reporte de calidad | `quality/reports/{US_ID}-quality.json` | Fase 7 | Fases 8, 9 |
-| Reporte final | `docs/reports/{US_ID}-report.md` | Fase 9 | — (entrega) |
+El código de producción lo ubica el perfil (`component_structure`) y lo lista el plan.
 
 ---
 
-## Descripción de Artefactos
+## Tabla de artefactos
 
-### `docs/plans/PROJECT-CONTEXT.md` (opcional)
-Generado por el skill `/adapt-project`, una sola vez por proyecto (no por US) — solo cuando ningún perfil bundleado en `customizations/` encaja con la arquitectura real. Registra el diagnóstico de la arquitectura real, las decisiones tomadas en las preguntas guiadas, y las discrepancias con el perfil bundleado usado como base. Fase 0 lo lee, si existe, y prioriza su contenido sobre inferencias automáticas.
+| Artefacto | Ruta | Lo produce | Lo consume | Se verifica con |
+|-----------|------|-----------|------------|-----------------|
+| Contexto de proyecto (opcional) | `docs/plans/PROJECT-CONTEXT.md` | `/adapt-project` (una vez) | Fase 0 | — |
+| HU externa | `docs/plans/{US_ID}-us.md` | Fase 0 | Fases 1, 2 | `--context` (`us_file` existe) |
+| Contexto de la US | `docs/plans/{US_ID}-context.md` | Fase 0 | Fases 1–9 | `--context {US_ID}` |
+| Feature BDD | `tests/features/{US_ID}-{slug}.feature` | Fase 1 | Fases 6, 9 | `--feature {US_ID} --criteria {M}` |
+| Plan | `docs/plans/{US_ID}-plan.md` | Fase 2 | Fases 3–9 | `--plan {US_ID} --criteria {M}` (`--complete` desde la Fase 3) |
+| Diseño de tests | `docs/plans/{US_ID}-test-design.md` | Fases 1, 3, 4, 5 | Fases 4, 5, 6, 9 | `--edges {US_ID} --check` (sección Integración) |
+| Código de producción | según el perfil | Fase 3 | Fases 4–9 | `--plan {US_ID} --complete` |
+| Tests unitarios | `tests/unit/…` | Fases 3 (caja negra) y 4 (caja blanca) | Fases 7, 9 | `pytest` |
+| Tests de integración | `tests/integration/…` | Fase 5 | Fases 7, 9 | `pytest` |
+| Steps BDD | `tests/step_defs/test_{slug}_steps.py` | Fase 6 | Fase 6 | `--bdd-results {US_ID}` |
+| JUnit de BDD | `reports/bdd-results.xml` | Fase 6 | Fases 6, 9 | `--bdd-results {US_ID}` |
+| Informe de calidad | `quality/reports/{US_ID}-quality.json` | Fase 7 (script) | Fases 8, 9 | `--quality {US_ID}` |
+| Documentación | `CHANGELOG.md`, `README.md`, `architecture_doc` | Fase 8 | — | `--docs {US_ID}` |
+| Reporte final | `docs/reports/{US_ID}-report.md` | Fase 9 (script + agente) | — (entrega) | `--report {US_ID} --check` |
+| Tracking | `.claude/tracking/{US_ID}-tracking.json` | `tracker_cli.py` (Fase 0 en adelante) | Fase 9 | `tracker_cli.py status` |
 
-### `docs/plans/{US_ID}-context.md`
-Generado en Fase 0. Registra las decisiones de ejecución del skill: tipo de HU, si aplica BDD, fases a ejecutar, perfil activo y umbrales de calidad. Todas las fases siguientes deben leerlo al inicio en lugar de asumir el contexto desde la conversación.
+`validate-setup.py` se invoca como `python .claude/scripts/validate-setup.py {modo}`. `{M}` es la cantidad de criterios de aceptación de la HU.
 
-### `tests/features/{US_ID}-{nombre}.feature`
-Generado en Fase 1. Contiene los escenarios Gherkin (Given-When-Then) aprobados por el usuario. Fase 6 lo utiliza para crear los step definitions en `tests/step_defs/` y validar que todos los escenarios pasan.
+---
 
-### `docs/plans/{US_ID}-plan.md`
-Generado en Fase 2. Contiene el plan detallado de implementación con tareas y checkboxes de progreso. Fase 3 lo lee al inicio y actualiza los checkboxes después de cada tarea. Fase 9 lo utiliza para listar las tareas completadas en el reporte final.
+## Detalle de los artefactos
 
-### `quality/reports/{US_ID}-pylint.json`
-Generado en Fase 7. Resultado del análisis de Pylint en formato JSON. Incluye score final y lista de issues detectados.
+### `{US_ID}-context.md`
+Encabezado YAML plano (lo valida `--context`): `us_id`, `us_title`, `us_points`, `us_priority`, `us_file`, `hu_source`, `hu_type`, `bdd`, `phases` (lista de fases a ejecutar; el orquestador salta las demás), `profile`, `architecture_pattern`, `architecture_doc`, `architecture_match`, `project_context` y `codeguard` (la puerta de calidad usa CodeGuard). Después del encabezado, notas de las decisiones.
 
-### `quality/reports/{US_ID}-cc.json`
-Generado en Fase 7. Resultado del análisis de complejidad ciclomática con `radon cc`. Incluye CC por función y promedio total.
+### `{US_ID}-plan.md`
+Tareas `- [ ] T{n} — Nombre (tipo)`, un checkbox por componente. Cada tarea declara `Cubre: ACn` y `Contrato:` (firmas públicas, o `ninguno — motivo`), con sus archivos como subitems. La Fase 3 marca las tareas; el plan no se modifica después (el estado final está en los checkboxes).
 
-### `quality/reports/{US_ID}-mi.json`
-Generado en Fase 7. Resultado del índice de mantenibilidad con `radon mi`. Incluye MI por archivo y promedio total.
+### `{US_ID}-test-design.md`
+Un solo archivo, con secciones que agregan fases distintas:
 
-### `quality/reports/{US_ID}-coverage.json`
-Generado en Fase 7. Resultado de cobertura de tests en formato JSON (generado por `pytest-cov`). Incluye porcentaje total y detalle por archivo.
+| Sección | La agrega | Contenido |
+|---------|-----------|-----------|
+| `## Verificación manual` | Fase 1 | Criterios solo-JavaScript: `ACn \| motivo \| cómo verificarlo` |
+| `## T{n} — {nombre}` | Fase 3 | Casos de caja negra (particiones y límites) por método del contrato |
+| `### Caja blanca` (dentro de cada tarea) | Fase 4 | Casos de ramas, excepciones y ciclos; los que pasan a integración |
+| `## Integración` | Fase 5 | Una fila por dependencia entre módulos propios |
 
 ### `quality/reports/{US_ID}-quality.json`
-Generado en Fase 7. Reporte consolidado con todas las métricas, umbrales del perfil activo y estado final (`APROBADO` / `RECHAZADO`). Fase 9 lo lee para incluir métricas reales en el reporte final.
+Lo escribe `--quality`; el agente no lo edita. Campos: `us_id`, `fecha`, `herramienta` (`codeguard` o `metricas`), `fallback`, `archivos`, `metricas` (`pylint`, `cc_max`, `cc_promedio`, `mi_promedio`, `coverage`, `codeguard`), `umbrales` (`pylint_min`, `cc_max`, `mi_min`, `coverage_min`), `hallazgos`, `advertencias`, `excepciones`, `estado` (`APROBADO` / `RECHAZADO`) y `observaciones`. Una métrica que la herramienta no mide queda ausente o `null`.
 
 ### `docs/reports/{US_ID}-report.md`
-Generado en Fase 9. Reporte completo de la implementación: resumen de la HU, tareas completadas, métricas de calidad reales y decisiones tomadas. Es el artefacto de cierre de la HU.
+Lo genera `--report` desde los artefactos anteriores; el agente completa solo cuatro secciones marcadas (resumen, deuda técnica, próximos pasos, lecciones).
 
 ---
 
-## Comandos de Verificación
+## Entradas de configuración
 
-Para verificar que un artefacto existe antes de continuar:
-
-```bash
-# Contexto de proyecto (opcional — solo si se corrió /adapt-project)
-ls docs/plans/PROJECT-CONTEXT.md
-
-# Archivo de contexto (prerequisito de todas las fases)
-ls docs/plans/{US_ID}-context.md
-
-# Feature BDD (prerequisito de Fase 6)
-ls tests/features/{US_ID}-*.feature
-
-# Plan (prerequisito de Fase 3)
-ls docs/plans/{US_ID}-plan.md
-
-# Reporte de calidad (prerequisito de Fase 9)
-ls quality/reports/{US_ID}-quality.json
-
-# Reporte final (prerequisito de cierre)
-ls docs/reports/{US_ID}-report.md
-```
+| Qué | Dónde |
+|-----|-------|
+| Umbrales de calidad | `pyproject.toml`: `[tool.pylint.main] fail-under`, `[tool.coverage.report] fail_under`, `[tool.claude-dev-kit.quality-gates] cc_max / mi_min`; con CodeGuard, `[tool.codeguard]` |
+| Cobertura de ramas | `pyproject.toml`: `[tool.coverage.run] branch = true` |
+| Fuentes del proyecto (arquitectura) | `pyproject.toml`: `[tool.claude-dev-kit.sources]` |
+| Perfil activo | `.claude/config.json` (`profile`) y `.claude/skills/implement-us/customizations/{perfil}.json` |
+| Guía de diseño del perfil | `.claude/skills/implement-us/guides/{perfil}.md` |
 
 ---
 
-**Referenciado por:** `skill.md`, todos los archivos de fase
-**Mantenido por:** Actualizar este archivo cuando se agreguen o modifiquen artefactos del skill
+**Referenciado por:** `skill.md` y todos los archivos de fase.
+**Mantenimiento:** actualizar este archivo cuando una fase cree, mueva o deje de usar un artefacto.

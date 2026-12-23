@@ -1,58 +1,48 @@
 # Template: Step Definitions BDD (pytest-bdd) — genérico
-# Este template se usa como referencia estructural para implementar los steps
-# de un archivo .feature en la Fase 6 (Validación BDD).
+# Estructura de referencia para los steps de un .feature en la Fase 6 (Validación BDD).
+# Copiar a tests/step_defs/test_{slug}_steps.py y completar; no se ejecuta tal cual.
 #
-# No es código ejecutable — es una guía de estructura. Adaptar imports,
-# fixtures y aserciones al stack real del componente bajo test.
+# Reglas:
+# - El escenario entra por el punto de entrada público del sistema (fachada, API, UI).
+# - Los módulos propios son reales; solo se sustituye el borde externo (red, terceros, reloj).
+# - Los Then verifican resultados observables en el punto de entrada, no atributos internos.
 #
-# Variables disponibles:
-# - {FEATURE_FILE_PATH}: Ruta relativa al archivo .feature correspondiente
-# - {SCENARIO_N_NAME}: Nombre del escenario N (debe coincidir literal con el .feature)
+# Placeholders: {US_ID}, {slug} (ruta del feature), {FEATURE_TITLE}, {PUNTO_DE_ENTRADA}.
 
 """Step definitions para {FEATURE_TITLE} ({US_ID})."""
 
-import os
 import pytest
-from pytest_bdd import scenario, given, when, then, parsers
+from pytest_bdd import scenarios, given, when, then, parsers
 
-
-FEATURE_FILE = os.path.join(os.path.dirname(__file__), "{FEATURE_FILE_PATH}")
-
-
-# Un decorador @scenario por cada Scenario del .feature — el nombre debe
-# coincidir literal con el texto tras "Scenario:"
-@scenario(FEATURE_FILE, "{SCENARIO_1_NAME}")
-def test_{scenario_1_slug}():
-    """Test para el escenario {SCENARIO_1_NAME}."""
+# Enlaza TODOS los escenarios del feature; no usar un @scenario por escenario.
+scenarios("../features/{US_ID}-{slug}.feature")
 
 
 @pytest.fixture
 def context():
-    """Estado compartido entre steps de un mismo escenario."""
+    """Estado compartido entre los steps de un mismo escenario."""
     return {}
 
 
-# Given steps — precondiciones
-@given("{PRECONDITION}", target_fixture="context")
-def given_precondition(context):
-    """Configura el estado inicial descrito en la precondición."""
-    return context
+@pytest.fixture
+def sistema():
+    """Punto de entrada público ya armado, con sus bordes externos sustituidos."""
+    return {PUNTO_DE_ENTRADA}
 
 
-# When steps — acción/evento bajo test
-@when(parsers.parse("{ACTION}"))
-def when_action(context):
-    """Ejecuta la acción principal del escenario."""
+# Cada step coincide con la redacción exacta del .feature.
+@given("{precondición}")
+def dado_precondicion(sistema, context):
+    """Deja el sistema en el estado inicial descrito."""
 
 
-# Then steps — resultado observable
-@then(parsers.parse("{EXPECTED_RESULT}"))
-def then_expected_result(context):
-    """Verifica el resultado esperado."""
-    assert context is not None
+@when(parsers.parse('{acción} "{valor}"'))
+def cuando_accion(sistema, context, valor):
+    """Ejecuta la acción del usuario a través del punto de entrada."""
+    context["resultado"] = ...
 
-# Notas de implementación:
-# - Un @scenario por Scenario del .feature, con el texto exacto como nombre
-# - given/when/then deben matchear el texto Gherkin (usar parsers.parse
-#   o parsers.re para capturar variables entre llaves)
-# - Reutilizar la fixture `context` para pasar estado entre steps
+
+@then(parsers.parse("{resultado esperado}"))
+def entonces_resultado(context):
+    """Verifica lo que el usuario puede observar."""
+    assert context["resultado"] == ...

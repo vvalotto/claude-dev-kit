@@ -18,7 +18,7 @@ El sistema trackea automáticamente:
 - Tiempo de inicio y fin de cada fase (0-9)
 - Duración total de la implementación
 - Pausas manuales (cuando las hagas)
-- Métricas de varianza (estimado vs. real)
+- Tiempo efectivo (sin pausas)
 
 ## Comandos de Control Manual
 
@@ -81,7 +81,7 @@ Ver reporte detallado de implementación:
 - Resumen de tiempo (total, efectivo, pausado)
 - Fases ejecutadas con duraciones
 - Pausas registradas con razones
-- Métricas finales con varianza
+- Tiempo efectivo final
 - Insights automáticos
 
 ### Historial de Tracking
@@ -131,21 +131,13 @@ Sí, pero no se recomienda. Los archivos siguen un esquema específico y una edi
 
 El tiempo pausado se sigue contabilizando. Puedes editar el JSON manualmente si fue un error, o simplemente hacer `/track-resume` cuando te acuerdes. El tiempo pausado no afecta las métricas de tiempo efectivo.
 
-### ¿Cómo se calcula la varianza?
+### ¿Hay estimaciones o varianza?
 
-```
-Varianza = Tiempo Real - Tiempo Estimado
-Varianza % = (Varianza / Tiempo Estimado) * 100
-```
-
-Por ejemplo:
-- Estimado: 120 minutos
-- Real: 135 minutos
-- Varianza: +15 minutos (+12.5%)
+No. El kit registra solo tiempo real, por fase y por tarea. Si querés comparar contra una estimación, hacelo fuera del kit con los datos del reporte.
 
 ### ¿Puedo desactivar el tracking?
 
-Actualmente no. El tracking es parte integral del skill `/implement-us`. Los datos son útiles para mejorar estimaciones futuras y entender dónde se invierte el tiempo.
+Actualmente no. El tracking es parte integral del skill `/implement-us`. Los datos son útiles para entender dónde se invierte el tiempo.
 
 ### ¿El tracking consume muchos recursos?
 
@@ -194,23 +186,11 @@ Tiempo realmente trabajando, sin pausas.
 ### Tiempo Pausado
 Suma de todas las pausas manuales.
 
-### Varianza Positiva (+)
-La implementación tomó más tiempo del estimado. Común en:
-- Bugs inesperados
-- Cambios de scope
-- Complejidad subestimada
-
-### Varianza Negativa (-)
-La implementación fue más rápida del estimado. Indica:
-- Estimación conservadora
-- Alta eficiencia
-- Menos complejidad de la esperada
-
 ## Mejora Continua
 
 Usa los reportes para:
 1. **Identificar cuellos de botella** - ¿Qué fases toman más tiempo?
-2. **Mejorar estimaciones** - Ajustar puntos basado en varianza histórica
+2. **Calibrar el tamaño de las US** - Comparar puntos contra tiempo real histórico
 3. **Optimizar procesos** - Reducir tiempo en fases específicas
 4. **Planificar sprints** - Usar promedio por punto para capacidad del equipo
 

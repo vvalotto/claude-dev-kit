@@ -1,91 +1,72 @@
-# Template: Test Unitario
-# Estructura estándar de tests unitarios - framework agnostic
+# Template: Test Unitario (una clase por método bajo test)
+#
+# Se completa a partir de docs/plans/{US_ID}-test-design.md. Un test unitario prueba una
+# función o método aislado: todo colaborador externo (repositorio, servicio, cliente, sesión
+# de DB, widget, reloj, archivo) va reemplazado por un doble. Lo que necesita algo real es
+# de la Fase 5.
+#
+# Placeholders: {COMPONENT_NAME}, {N} (tarea), {US_ID}, {MODULE_PATH}, {CLASS_NAME}, {Metodo}.
+# Las líneas {SNIPPET:...} son opcionales: si el perfil no define el snippet, eliminá la línea.
+# Cada bloque que no aplique se reemplaza por un comentario `n/a — {motivo}`; no se deja vacío.
+# Los métodos marcados `trivial` en la tabla de diseño no llevan clase de test.
 
-"""
-Tests unitarios para {COMPONENT_NAME}.
-
-{TEST_CLASS_ORGANIZATION_COMMENT}
-"""
+"""Tests unitarios de {COMPONENT_NAME} (tarea T{N}). Casos: docs/plans/{US_ID}-test-design.md"""
 
 import pytest
+from unittest.mock import Mock
 {SNIPPET:test_imports}
 
 from {MODULE_PATH} import {CLASS_NAME}
 
-
-class TestCreacion:
-    """Tests de creación e inicialización."""
-
-    def test_crear_con_valores_default(self):
-        """Verifica que se crea con valores por defecto correctos."""
-        instancia = {CLASS_NAME}()
-
-        assert instancia is not None
-        # Agregar assertions específicas de atributos
-
-    def test_crear_con_valores_custom(self):
-        """Verifica que acepta valores personalizados."""
-        instancia = {CLASS_NAME}(
-            # parametros aquí
-        )
-
-        # Verificar que los valores se asignaron correctamente
-
-
-class TestMetodos:
-    """Tests de métodos públicos."""
-
-    @pytest.fixture
-    def instancia(self):
-        """Fixture que provee una instancia para tests."""
-        return {CLASS_NAME}()
-
-    def test_metodo_1(self, instancia):
-        """Descripción del comportamiento esperado."""
-        resultado = instancia.metodo_1()
-
-        assert resultado == valor_esperado
-
-    def test_metodo_con_parametros(self, instancia):
-        """Test de método que recibe parámetros."""
-        resultado = instancia.metodo(param1, param2)
-
-        assert resultado == valor_esperado
-
-    def test_metodo_con_precondicion(self, instancia):
-        """Test que requiere setup previo."""
-        # Setup
-        instancia.setup_method()
-
-        # Acción
-        resultado = instancia.metodo()
-
-        # Validación
-        assert resultado == valor_esperado
-
-
-{SNIPPET:test_signals_class}
-
-class TestValidacion:
-    """Tests de validación de datos y errores."""
-
-    def test_rechaza_valor_invalido(self):
-        """Verifica que valores inválidos son rechazados."""
-        with pytest.raises(ValueError):
-            {CLASS_NAME}(parametro_invalido=valor_malo)
-
-    def test_acepta_valores_en_rango(self):
-        """Verifica que valores válidos son aceptados."""
-        instancia = {CLASS_NAME}(parametro=valor_valido)
-        assert instancia.parametro == valor_valido
-
-    def test_manejo_de_none(self):
-        """Verifica comportamiento con None."""
-        # Dependiendo del caso, puede aceptar o rechazar None
-
-
-{SNIPPET:test_integration_class}
-
-# Fixtures específicas del componente (si se necesitan)
-
 {SNIPPET:test_fixtures}
+
+@pytest.fixture
+def componente():
+    """Instancia bajo test, con sus colaboradores reemplazados por dobles."""
+    colaborador = Mock()
+    return {CLASS_NAME}(colaborador)  # ajustar a la firma real del contrato
+
+
+class Test{Metodo}:
+    """Tests unitarios de {CLASS_NAME}.{Metodo}."""
+
+    # --- Caja negra: particiones de equivalencia (Fase 3, antes de implementar) ---
+
+    @pytest.mark.parametrize(
+        "entrada, esperado",
+        [
+            pytest.param(..., ..., id="particion_valida_a"),
+            pytest.param(..., ..., id="particion_valida_b"),
+        ],
+    )
+    def test_particiones_validas(self, componente, entrada, esperado):
+        resultado = componente.{Metodo}(entrada)
+
+        assert resultado == esperado
+
+    @pytest.mark.parametrize(
+        "entrada",
+        [pytest.param(..., id="particion_invalida_a")],
+    )
+    def test_particiones_invalidas_lanzan_error(self, componente, entrada):
+        with pytest.raises(...):  # la excepción declarada en el contrato
+            componente.{Metodo}(entrada)
+
+    # --- Caja negra: valores límite (solo si el dominio de entrada es ordenado) ---
+
+    @pytest.mark.parametrize(
+        "valor, es_valido",
+        [
+            pytest.param(..., False, id="limite_inferior_menos_1"),
+            pytest.param(..., True, id="limite_inferior"),
+            pytest.param(..., True, id="limite_superior"),
+            pytest.param(..., False, id="limite_superior_mas_1"),
+        ],
+    )
+    def test_valores_limite(self, componente, valor, es_valido):
+        ...
+
+    # --- Caja blanca: un test por rama, excepción o ciclo sin ejercer (Fase 4) ---
+
+    def test_rama_{descripcion}(self, componente):
+        ...

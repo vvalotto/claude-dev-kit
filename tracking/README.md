@@ -17,7 +17,6 @@ Representa una tarea individual dentro de una fase.
 - `task_id` (str): Identificador único (ej: "task_001")
 - `task_name` (str): Nombre descriptivo
 - `task_type` (str): Tipo (modelo, vista, controlador, test)
-- `estimated_minutes` (float): Estimación del plan en minutos
 - `started_at` (datetime): Timestamp de inicio
 - `completed_at` (datetime): Timestamp de finalización
 - `elapsed_seconds` (int): Duración real en segundos
@@ -26,8 +25,6 @@ Representa una tarea individual dentro de una fase.
 
 **Propiedades calculadas:**
 - `actual_minutes`: Duración en minutos (elapsed_seconds / 60)
-- `variance_minutes`: Diferencia entre real y estimado
-- `variance_percent`: Varianza porcentual
 
 #### Phase
 Representa una fase del skill implement-us (0-9).
@@ -98,7 +95,7 @@ tracker.end_tracking()
 - `end_tracking()`: Finaliza el tracking
 - `start_phase(number, name)`: Inicia una fase (0-9)
 - `end_phase(number)`: Finaliza una fase
-- `start_task(id, name, type, estimated)`: Inicia una tarea dentro de la fase actual
+- `start_task(id, name, type)`: Inicia una tarea dentro de la fase actual
 - `end_task(id, file_created)`: Finaliza una tarea
 - `pause(reason)`: Pausa el tracking con razón opcional
 - `resume()`: Reanuda el tracking después de una pausa
@@ -143,10 +140,7 @@ Los datos se guardan automáticamente en `.claude/tracking/{us_id}-tracking.json
     "total_tasks": 15,
     "completed_tasks": 15,
     "total_phases": 10,
-    "estimated_total_minutes": 120,
-    "actual_total_minutes": 135,
-    "variance_minutes": 15,
-    "variance_percent": 12.5
+    "actual_total_minutes": 135
   }
 }
 ```
@@ -195,7 +189,7 @@ for phase_num, phase_name in [
 
     # Simular trabajo con tareas
     if phase_num == 2:
-        tracker.start_task("task_001", "Crear plan", "docs", 15)
+        tracker.start_task("task_001", "Crear plan", "docs")
         # ... trabajo ...
         tracker.end_task("task_001")
 

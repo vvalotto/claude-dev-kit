@@ -8,7 +8,7 @@ Este archivo proporciona orientación a Claude Code al trabajar en este reposito
 
 **Claude Dev Kit** es un framework de desarrollo agnóstico de dominio que automatiza la implementación de historias de usuario con Claude Code. Proporciona skills reutilizables, templates y un sistema de tracking de tiempo.
 
-**Estado Actual:** v1.8.0 — Estable y completo. El framework está publicado y en uso.
+**Estado Actual:** v2.0.0 — Estable. El refactor alinea orquestador, fases, perfiles, guías y docs; cambia formatos de artefactos y de perfiles (ver CHANGELOG).
 
 ---
 
@@ -16,7 +16,7 @@ Este archivo proporciona orientación a Claude Code al trabajar en este reposito
 
 ```
 claude-dev-kitc/
-├── skills/implement-us/       # Skill principal (orquestador + 10 fases + 7 perfiles)
+├── skills/implement-us/       # Skill principal (orquestador + 10 fases + 7 perfiles con su guía en guides/)
 │   ├── skill.md               # Orquestador — leer primero al trabajar con el skill
 │   ├── artifacts.md           # Mapa centralizado de artefactos y rutas canónicas
 │   ├── conventions.md         # Convención estructural de archivos de fase
@@ -45,8 +45,10 @@ claude-dev-kitc/
 │   ├── examples/              # Tutoriales por stack
 │   └── mejoras/               # Registro de hallazgos y planes de mejora
 ├── examples/                  # Proyectos de ejemplo completos con tests
-├── tests/                     # Suite de tests del framework (156 tests)
-└── gestion/                   # Tickets y progreso del proyecto
+├── scripts/validate-setup.py  # Verificación mecánica de cada fase (--tools, --context, --feature, --plan, --edges,
+│                              #   --bdd-results, --quality, --docs, --report) y de perfiles (--profile)
+├── tests/                     # Suite de tests del framework
+└── gestion/                   # Plan del proyecto; tickets de la v1.x en gestion/archivo/
 ```
 
 ---
@@ -58,7 +60,7 @@ El skill guía la implementación de una historia de usuario a través de **10 f
 | Fase | Nombre | Output principal |
 |------|--------|-----------------|
 | 0 | Validación de Contexto | `docs/plans/{US_ID}-context.md` |
-| 1 | Generación BDD | `tests/features/{US_ID}-{nombre}.feature` |
+| 1 | Generación BDD | `tests/features/{US_ID}-{nombre}.feature` + `docs/plans/{US_ID}-test-design.md` |
 | 2 | Plan de Implementación | `docs/plans/{US_ID}-plan.md` |
 | 3 | Implementación | Archivos de código según perfil activo |
 | 4 | Tests Unitarios | `tests/unit/test_*.py` |
@@ -76,8 +78,8 @@ El skill guía la implementación de una historia de usuario a través de **10 f
 
 ### Perfiles Disponibles
 
-| Perfil | Stack | Arquitectura | Coverage mín. |
-|--------|-------|--------------|--------------|
+| Perfil | Stack | Arquitectura | Cobertura sugerida |
+|--------|-------|--------------|--------------------|
 | `pyqt-mvc` | PyQt6 Desktop | MVC | 90% |
 | `fastapi-rest` | FastAPI | Layered | 95% |
 | `flask-rest` | Flask API | Layered | 95% |
@@ -103,7 +105,7 @@ Templates en `templates/` con placeholders `{VARIABLE_NAME}` y `{SNIPPET:id}`:
 
 Tracking automático de tiempo por fase mediante directivas bash imperativas en cada archivo de fase. Las instrucciones están en secciones `🔴 Acción Requerida`.
 
-**CLI bash-callable:** `python .claude/tracking/tracker_cli.py <subcomando>` — usada internamente por las fases del skill. Subcomandos: `init`, `start-phase`, `end-phase`, `start-task`, `end-task`, `status`, `end`.
+**CLI bash-callable:** `python .claude/tracking/tracker_cli.py <subcomando>` — usada internamente por las fases del skill. Subcomandos: `init`, `start-phase`, `end-phase`, `start-task`, `end-task`, `status` (incluye las fases completadas, que el orquestador usa para retomar), `end`. `start-phase` sobre una fase abierta la continúa; sobre una cerrada abre una entrada nueva.
 
 **Comandos de usuario:** `/track-pause`, `/track-resume`, `/track-status`, `/track-report`, `/track-history`
 
@@ -129,10 +131,10 @@ main                    # Releases de producción
 ```
 
 ### Quality Gates (del skill)
-- **Pylint:** ≥ 8.0 (FastAPI: ≥ 8.5)
-- **Complejidad Ciclomática:** ≤ 10 por función (PyQt: ≤ 12)
-- **Índice de Mantenibilidad:** > 20 (FastAPI: > 25)
-- **Cobertura:** según perfil (ver tabla de perfiles)
+- **Alcance:** solo los archivos de producción del plan de la US, no todo el proyecto.
+- **Herramienta:** CodeGuard como primera opción; si no está, `pylint` y `radon`.
+- **Umbrales:** viven en el `pyproject.toml` del proyecto (`[tool.codeguard]`, `[tool.pylint.main] fail-under`, `[tool.claude-dev-kit.quality-gates]`, `[tool.coverage.report] fail_under`). Los perfiles solo los **sugieren**; la Fase 0 los propone y los escribe con confirmación del usuario.
+- **Excepciones:** solo con `[aceptar excepción {métrica}: {motivo}]` dicho por el usuario; queda en `quality.json` y en el reporte.
 
 ---
 
@@ -140,15 +142,16 @@ main                    # Releases de producción
 
 | Qué necesito saber | Dónde leer |
 |--------------------|------------|
-| Cómo funciona el skill fase a fase | `docs/skills/implement-us/phase-X.md` |
+| Cómo funciona el skill fase a fase | `skills/implement-us/phases/phase-N-*.md` (fuente); resumen en `docs/skills/implement-us/` |
+| Convención de los archivos de fase y aprobación | `skills/implement-us/conventions.md` |
 | Rutas canónicas de artefactos | `skills/implement-us/artifacts.md` |
-| Variables y snippets de templates | `docs/developer/architecture/template-system.md` |
+| Templates, variables y snippets | `templates/README.md`, `docs/developer/architecture/template-system.md` |
 | Arquitectura del tracking | `docs/developer/architecture/tracking.md` |
 | Crear un skill custom | `docs/developer/contributing/creating-skills.md` |
 | Guía de usuario final | `docs/user/index.md` |
-| Hallazgos y mejoras pendientes | `docs/mejoras/hallazgos.md` |
-| Tickets y progreso | `gestion/` |
+| Hallazgos y mejoras pendientes | `docs/mejoras/hallazgos.md` (planes anteriores en `docs/mejoras/archivo/`) |
+| Tickets y progreso (historial v1.x) | `gestion/archivo/` |
 
 ---
 
-**Última Actualización:** 2026-11-18 — v1.8.0
+**Última Actualización:** 2026-12-23 — v2.0.0

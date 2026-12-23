@@ -1,467 +1,149 @@
-# Fase 8: Actualización de Documentación
+# Fase 8: Documentación
 
-**Objetivo:** Actualizar la documentación del proyecto para reflejar los cambios y componentes implementados.
+**Objetivo:** Dejar la documentación del proyecto coherente con lo que esta US implementó: docstrings de lo público, documento de arquitectura (si la US lo cambió), CHANGELOG y README (si corresponde).
 
+> **📌 Instrucción de ejecución:** Seguir este archivo de arriba a abajo, en el orden en que aparecen los pasos. No saltar ni reordenar.
+
+**Principios**
+
+- Esta fase documenta **lo que existe en el código**. No inventa estructuras ni diagramas por stack: lo que se escribe sale del plan, de los archivos implementados y de las dependencias reales (`--edges`).
+- **No toca el plan.** Su estado ya figura en los checkboxes (`--plan --complete`); el tiempo real, las métricas y las lecciones aprendidas se registran **solo en el reporte de la Fase 9**.
+- No se crean documentos nuevos de arquitectura: se actualiza el que el proyecto ya tiene (`architecture_doc` del contexto).
+- Las métricas (tests, cobertura) no van en el CHANGELOG: viven en el reporte y se desactualizan.
 
 ---
 
-## 🔴 Acción Requerida — Verificar precondiciones
-
-Antes de comenzar esta fase, confirmá que existe el artefacto generado en Fase 7:
+## Paso 1 🔴 — Verificar precondiciones
 
 ```bash
-ls quality/reports/{US_ID}-quality.json
+python .claude/scripts/validate-setup.py --context {US_ID}
+python .claude/scripts/validate-setup.py --plan {US_ID} --criteria {M} --complete
+jq -r '.estado' quality/reports/{US_ID}-quality.json
 ```
 
-Si no existe, **no avances** — completá la fase correspondiente primero.
+`{M}` es la cantidad de criterios de aceptación de la HU. Si algún comando falla o el estado no es `APROBADO`, **no avances**: volvé a la fase que corresponda (Fase 7 si falta el informe de calidad).
 
 ---
 
-## 🔴 Acción Requerida — Iniciar tracking de fase
-
-Ejecutá como primera acción, antes de cualquier otra:
+## Paso 2 🔴 — Iniciar tracking
 
 ```bash
-python .claude/tracking/tracker_cli.py start-phase 8 "Actualización de Documentación"
+python .claude/tracking/tracker_cli.py start-phase 8 "Documentación"
 ```
 
 ---
 
-## Acción
+## Paso 3 — Cargar el contexto
 
-Actualizar documentos relevantes del proyecto para mantener la documentación sincronizada con el código implementado.
+Leé:
 
----
-
-## Pasos de Actualización
-
-### 1. Actualizar Plan de Implementación
-
-**Archivo:** `{PROJECT_PATH}/docs/plans/{US_ID}-plan.md` (o ubicación configurada)
-
-**Cambios a realizar:**
-
-1. **Marcar US como completada:**
-   ```markdown
-   **Estado:** ✅ COMPLETADO
-   **Fecha completado:** 2026-02-11
-   ```
-
-2. **Agregar tiempo real registrado:**
-
-   Obtené el tiempo real registrado por el tracking (todavía activo en esta fase):
-   
-   ```bash
-   # Tiempo total efectivo (descuenta pausas)
-   python .claude/tracking/tracker_cli.py status
-   
-   # Tiempo real por fase, en segundos
-   jq -r '.phases[] | "\(.phase_number) \(.phase_name): \(.elapsed_seconds)s"' .claude/tracking/{US_ID}-tracking.json
-   ```
-
-   ```markdown
-   ## Métricas de Tiempo
-
-   - **Tiempo real total:** 2h 45min
-   ```
-   > Si el CLI de tracking no está disponible, dejá la sección con la nota: *"Tracking no disponible — sin datos de tiempo."* No estimes tiempos.
-
-3. **Agregar lecciones aprendidas (opcional pero recomendado):**
-   ```markdown
-   ## Lecciones Aprendidas
-
-   - ✅ Los tests unitarios detectaron un edge case en validación de datos
-   - ⚠️ La integración con {EXTERNAL_SERVICE} tomó más tiempo del esperado
-   - 💡 Usar fixtures compartidos redujo duplicación en tests
-   ```
-
-**Ejemplo de actualización:**
-
-```markdown
-# Plan de Implementación: {US_ID}
-
-**Historia:** {US_TITLE}
-**Estimación:** 3 puntos
-**Estado:** ✅ COMPLETADO
-**Fecha completado:** 2026-02-11
-
-## Métricas de Tiempo
-
-| Fase | Tiempo real |
-|------|-------------|
-| BDD Scenarios | 15 min |
-| Plan | 20 min |
-| Implementation | 55 min |
-| Unit Tests | 35 min |
-| Integration Tests | 20 min |
-| BDD Validation | 10 min |
-| Quality Gates | 10 min |
-| Documentation | 10 min |
-| **Total** | **175 min** |
-
-## Lecciones Aprendidas
-
-- ✅ Arquitectura modular facilitó testing
-- 💡 Usar dataclasses inmutables previno bugs de estado compartido
-```
-
----
-
-### 2. 🔴 Acción Requerida — Discovery de documentación de arquitectura
-
-Buscá activamente los archivos de arquitectura del proyecto antes de decidir si actualizar:
+1. `docs/plans/{US_ID}-context.md`: `architecture_doc` (ruta o `none`) y `profile`.
+2. `docs/plans/{US_ID}-plan.md`: los archivos `.py` de producción y los componentes de cada tarea.
+3. Las dependencias entre módulos que introdujo la US:
 
 ```bash
-# Buscar archivos con diagramas
-grep -rl "mermaid\|plantuml\|graph LR\|graph TD\|C4Context" docs/ 2>/dev/null
-
-# Buscar archivos de arquitectura por nombre
-find . -iname "ARCHITECTURE*" -o -iname "architecture*" -o -name "*.puml" 2>/dev/null
-```
-
-Leé cada archivo encontrado y evaluá si refleja los cambios realizados en esta US. Si un diagrama o descripción quedó desactualizado, actualizá ese archivo aunque el criterio de abajo no lo indique explícitamente.
-
----
-
-### 3. Actualizar Arquitectura (si aplica)
-
-**Cuándo actualizar:**
-- Se agregó un componente nuevo significativo
-- Se modificó la estructura de módulos
-- Se cambió un patrón arquitectónico
-- Se agregó una nueva integración externa
-
-**Archivos típicos:**
-- `docs/architecture.md`
-- `docs/ARCHITECTURE.md`
-- `README.md` (sección de arquitectura)
-
-**Qué documentar:**
-
-#### PyQt/MVC
-```markdown
-## Arquitectura - Panel {COMPONENT_NAME}
-
-### Estructura MVC
-
-```
-app/presentacion/paneles/{component_name}/
-├── modelo.py          # Modelo (dataclass inmutable)
-├── vista.py           # Vista (QWidget)
-├── controlador.py     # Controlador (mediador)
-└── __init__.py        # Factory function
-```
-
-### Responsabilidades
-
-- **Modelo:** Estado inmutable, validación de datos
-- **Vista:** Interfaz gráfica, layout, widgets
-- **Controlador:** Mediación, señales, lógica de presentación
-
-### Integración
-
-- Se conecta con {EXTERNAL_SERVICE} vía {CONNECTION_METHOD}
-- Recibe actualizaciones desde {DATA_SOURCE}
-```
-
-#### FastAPI/Layered
-```markdown
-## Arquitectura - {COMPONENT_NAME}
-
-### Estructura en Capas
-
-```
-app/
-├── api/v1/endpoints/{component}.py  # Endpoints REST
-├── services/{component}_service.py  # Lógica de negocio
-├── repositories/{component}_repo.py # Acceso a datos
-├── models/{component}.py            # Modelos ORM
-└── schemas/{component}.py           # Schemas Pydantic
-```
-
-### Flujo de Request
-
-```mermaid
-flowchart LR
-    Cliente --> Endpoint --> Service --> Repository --> Database
-    Endpoint -.- A["Auth Validation"]
-    Service -.- B["Business Logic"]
-    Repository -.- C["Data Access"]
-```
-```
-
-#### Generic Python
-```markdown
-## Módulo {COMPONENT_NAME}
-
-### Estructura
-
-```
-{module_path}/
-├── {component}.py      # Clase principal
-├── utils.py           # Utilidades
-└── __init__.py        # API pública
-```
-
-### API Pública
-
-```python
-from {module_path} import {ComponentClass}
-
-# Crear instancia
-component = {ComponentClass}(config)
-
-# Método principal
-result = component.process(data)
-```
-```
-
-**Diagramas (si corresponde):**
-
-Actualizar o crear diagramas de:
-- Arquitectura de componentes
-- Flujo de datos
-- Diagrama de clases
-- Diagrama de secuencia
-
-**Herramientas:**
-- Mermaid (embebido en Markdown)
-- PlantUML
-- draw.io / Excalidraw
-
-**Ejemplo con Mermaid:**
-```markdown
-### Diagrama de Componentes
-
-```mermaid
-graph LR
-    A[Cliente] --> B[{COMPONENT_NAME}Controller]
-    B --> C[{COMPONENT_NAME}Service]
-    C --> D[Database]
-    C --> E[External API]
-```
+python .claude/scripts/validate-setup.py --edges {US_ID}
 ```
 
 ---
 
-### 4. Actualizar CHANGELOG.md
+## Paso 4 — Docstrings
 
-**Archivo:** `{PROJECT_PATH}/CHANGELOG.md`
+Los elementos **públicos** (módulo, clases, funciones y métodos sin `_` inicial) de los archivos del plan deben tener docstring. Con CodeGuard esto no se exige en la Fase 7 (solo advierte), así que se cierra acá.
 
-**Formato recomendado:** [Keep a Changelog](https://keepachangelog.com/)
-
-**Agregar entrada:**
-
-```markdown
-# Changelog
-
-## [Unreleased]
-
-### Added
-- [{US_ID}] {US_TITLE} - {BRIEF_DESCRIPTION}
-  - Implemented {COMPONENT_TYPE} for {FUNCTIONALITY}
-  - Added {TEST_COUNT} unit tests and {INTEGRATION_TEST_COUNT} integration tests
-  - Coverage: {COVERAGE}%
-
-### Changed
-- Updated {AFFECTED_MODULE} to support {NEW_FEATURE}
-
-### Fixed
-- Fixed {BUG_DESCRIPTION} in {COMPONENT}
+Escribí docstrings en el estilo que ya usa el proyecto (mirá archivos existentes); si no hay precedente, una línea de resumen y, solo si aporta, `Args`/`Returns`/`Raises`. Lo que describan sale del **contrato del plan**: no cambies firmas ni comportamiento.
 
 ---
 
-## [1.2.0] - 2026-02-11
+## Paso 5 — Documento de arquitectura
 
-### Added
-- [US-042] User profile management - Profile panel implemented
-  - Implemented MVC pattern for user profile display and editing
-  - Added 15 unit tests and 4 integration tests
-  - Coverage: 97%
-```
+Usá `architecture_doc` del contexto. Si es `none`, **saltá este paso** e informalo en la presentación del Paso 8: no se crea un documento nuevo.
 
-**Categorías estándar:**
-- **Added:** Nuevas funcionalidades
-- **Changed:** Cambios en funcionalidades existentes
-- **Deprecated:** Funcionalidades que serán removidas
-- **Removed:** Funcionalidades removidas
-- **Fixed:** Correcciones de bugs
-- **Security:** Correcciones de seguridad
+Actualizá el documento **solo si** la US trajo alguno de estos cambios:
 
----
+- un componente o módulo nuevo;
+- una dependencia nueva entre módulos (una arista de `--edges` que no estaba documentada);
+- una integración externa nueva;
+- un cambio en la estructura de carpetas o de capas.
 
-### 5. Actualizar README (si aplica)
+Cómo:
 
-**Cuándo actualizar README:**
-- ✅ Se agregó funcionalidad visible al usuario
-- ✅ Se cambió la forma de instalar/configurar
-- ✅ Se agregaron nuevas dependencias
-- ✅ Se cambió la estructura del proyecto
+- Describí los componentes y dependencias **tal como están** en el código y el plan, en el nivel de detalle que ya usa ese documento.
+- Si el documento ya tiene diagramas (Mermaid, PlantUML), actualizalos con las aristas de `--edges`. **No crees diagramas donde no había.**
+- Si el código contradice lo que dice el documento y el desvío fue aprobado en una fase anterior, corregí el documento; si no estaba aprobado, **no lo decidas vos**: planteáselo al usuario en el Paso 8.
 
-**Secciones a actualizar:**
-
-#### Features/Características
-```markdown
-## Features
-
-- ✅ User authentication and authorization
-- ✅ User profile management ← **NUEVO**
-- ✅ Dashboard with real-time updates
-- ✅ Notifications system
-```
-
-#### Screenshots (si aplica)
-```markdown
-## Screenshots
-
-### User Profile Panel
-
-![User Profile](docs/images/user-profile-screenshot.png)
-
-Features:
-- Edit name, email, bio
-- Upload profile picture
-- Privacy settings
-```
-
-#### Installation/Dependencies
-```markdown
-## Dependencies
-
-- Python 3.12+
-- PyQt6 >= 6.6.0
-- pytest >= 7.0.0
-- pytest-qt >= 4.2.0 ← **NUEVO**
-```
-
-#### Usage/Ejemplos
-```markdown
-## Usage
-
-### Create User Profile
-
-```python
-from app.presentacion.paneles.user_profile import crear_user_profile_panel
-
-# Create panel
-panel = crear_user_profile_panel(user_id=1)
-panel.show()
-```
-```
+Si ninguno de los cambios aplica, no toques el documento.
 
 ---
 
-### 6. Actualizar Documentación Técnica (opcional)
+## Paso 6 — CHANGELOG
 
-**Para proyectos con documentación extensa:**
+Agregá **una entrada** en la sección de cambios sin publicar de `CHANGELOG.md`:
 
-#### API Documentation (FastAPI, Flask REST)
-```markdown
-## API Endpoints - {COMPONENT_NAME}
-
-### List {RESOURCE}
-
-**GET** `/api/v1/{resource}`
-
-**Response:**
-```json
-{
-  "items": [...],
-  "total": 42,
-  "page": 1
-}
-```
-
-### Create {RESOURCE}
-
-**POST** `/api/v1/{resource}`
-
-**Request Body:**
-```json
-{
-  "name": "Example",
-  "value": 123
-}
-```
-```
-
-#### Developer Guide
-```markdown
-## Developer Guide - {COMPONENT_NAME}
-
-### Adding a New Field
-
-1. Update model in `models/{component}.py`
-2. Create migration: `python manage.py makemigrations`
-3. Update serializer in `schemas/{component}.py`
-4. Add validation in service
-5. Update tests
-```
+- Copiá el formato, el idioma y las categorías que ya usa el archivo. Si el proyecto no tiene `CHANGELOG.md`, creálo en formato [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), en español, con la sección `## [Sin publicar]`.
+- Formato de la entrada: `- [{US_ID}] {US_TITLE}: {una línea de qué aporta al usuario}`.
+- Sin conteo de tests, cobertura ni tiempos.
 
 ---
 
+## Paso 7 — README
+
+Actualizalo **solo si** la US cambió alguna de estas cosas:
+
+- una funcionalidad visible para el usuario (lista de características o ejemplos de uso);
+- la forma de instalar o configurar el proyecto;
+- las dependencias (agregá solo las nuevas, con la versión mínima que declara `pyproject.toml`);
+- la estructura del proyecto que el README describe.
+
+Si no cambió nada de eso, no lo toques.
 
 ---
 
-## Automatización (opcional)
+## Paso 8 🔴 — Verificar y obtener aprobación
 
-Algunas actualizaciones pueden automatizarse:
-
-### Auto-generar CHANGELOG desde commits
 ```bash
-# Usar conventional-changelog
-npx conventional-changelog -p angular -i CHANGELOG.md -s
-
-# O git-chglog
-git-chglog -o CHANGELOG.md
+python .claude/scripts/validate-setup.py --docs {US_ID}
 ```
 
-### Auto-generar documentación de API
-```bash
-# FastAPI: OpenAPI generado automáticamente
-# Accesible en /docs (Swagger UI) y /redoc
+Verifica que todos los elementos públicos de los archivos del plan tengan docstring y que el CHANGELOG nombre la US. Si falla, corregí y repetí.
 
-# Flask REST: Usar flask-openapi3 o flasgger si están instalados
-# Si no hay generación automática, documentar manualmente los endpoints
+> **🚫 STOP — Presentar y obtener aprobación.** Mostrale al usuario:
+>
+> - la lista de archivos de documentación modificados (`git status --short`) y su diff resumido;
+> - qué pasos no aplicaron y por qué (por ejemplo, `architecture_doc: none`);
+> - cualquier desvío entre el código y el documento de arquitectura que no pudiste resolver.
 
-# Sphinx para código Python (todos los stacks)
-sphinx-apidoc -o docs/api/ app/
-```
+Pedí una de estas tres respuestas (vocabulario común, ver `conventions.md`):
 
----
+- **[aprobar]** — se avanza.
+- **[ajustar {indicación}]** — aplicá lo indicado, repetí el Paso 8 y volvé a presentar.
+- **[rechazar]** — preguntá el motivo y volvé al paso que corresponda.
 
+Cualquier otra respuesta no se interpreta: preguntá cuál de las tres opciones corresponde. Solo **[aprobar]** avanza.
 
 ---
 
 ## ✅ Checklist de Salida
 
-Antes de avanzar a Fase 9, confirmá que:
-- [ ] Plan de implementación actualizado con estado "Completado" y tiempo real
-- [ ] Discovery de arquitectura ejecutado — archivos desactualizados corregidos
-- [ ] CHANGELOG.md tiene entrada nueva para esta US
-- [ ] README actualizado (si se agregó funcionalidad visible o cambió estructura)
-- [ ] No hay referencias a código obsoleto en la documentación
-- [ ] El usuario revisó y aprobó la documentación generada
-- [ ] Tracking de Fase 8 cerrado
+- [ ] `validate-setup.py --docs {US_ID}` pasó sin errores.
+- [ ] El plan no fue modificado.
+- [ ] El documento de arquitectura se actualizó solo si la US cambió componentes, dependencias, integraciones o estructura.
+- [ ] La entrada del CHANGELOG no incluye métricas.
+- [ ] El usuario respondió **[aprobar]**.
 
-## 🔴 Acción Requerida — Cerrar tracking
+Si algún ítem queda sin marcar, no cierres la fase.
+
+---
+
+## Paso 9 🔴 — Cerrar tracking
 
 ```bash
 python .claude/tracking/tracker_cli.py end-phase 8
 ```
 
+Informá en una línea: `✅ Fase 8 completa: {N} archivos de documentación actualizados`. Devolvé el control al orquestador (`skill.md`), que decide la próxima fase.
+
 ---
 
-## Resumen de la Fase
-
-Al finalizar esta fase:
-
-✅ Plan de implementación actualizado (estado, tiempos, lecciones)
-✅ Arquitectura documentada (si hubo cambios)
-✅ CHANGELOG.md con entrada de la US
-✅ README actualizado con nueva funcionalidad (si aplica)
-✅ Documentación técnica sincronizada con código
-✅ Screenshots y diagramas actualizados
-✅ Proyecto listo para que otros desarrolladores entiendan los cambios
-
-**Próxima fase:** Fase 9 - Reporte Final
+**Fase anterior:** [Fase 7: Quality Gates](./phase-7-quality-gates.md)
+**Siguiente fase:** [Fase 9: Reporte Final](./phase-9-final-report.md)

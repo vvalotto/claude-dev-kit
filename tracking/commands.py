@@ -276,16 +276,13 @@ def track_report(us_id: Optional[str] = None) -> Dict[str, Any]:
 • Fases completadas: {len([p for p in phases if p.get('status') == 'completed'])}/{len(phases)}
 • Tareas completadas: {summary.get('completed_tasks', 0)}/{summary.get('total_tasks', 0)}
 
-━━━ Estimaciones ━━━
+━━━ Tiempo en tareas ━━━
 
-• Estimado: {summary.get('estimated_total_minutes', 0):.0f} min
-• Real:     {summary.get('actual_total_minutes', 0):.0f} min
-• Varianza: {summary.get('variance_percent', 0):+.1f}%
+• Real: {summary.get('actual_total_minutes', 0):.0f} min
 
 ━━━ Archivos ━━━
 
 • Tracking: {tracking_file}
-• Reporte:  docs/reports/{metadata['us_id']}-tracking-report.md (generado al finalizar)
 """
 
         return {
@@ -363,7 +360,6 @@ def track_history(
                 "started_at": timeline["started_at"],
                 "completed_at": completed,
                 "duration_seconds": duration_seconds,
-                "variance_percent": summary.get("variance_percent", 0),
                 "status": status
             })
 
@@ -391,28 +387,22 @@ def track_history(
     lines = []
     total_duration = 0
     total_points = 0
-    variances = []
 
     for t in trackings:
         duration = format_duration(t["duration_seconds"])
-        variance = f"{t['variance_percent']:+.0f}%"
         date = t["started_at"][:10]  # YYYY-MM-DD
 
-        line = f"{t['status']} {t['us_id']} | {t['us_title'][:30]:<30} | {t['us_points']}pts | {duration:>10} | {variance:>6} | {date}"
+        line = f"{t['status']} {t['us_id']} | {t['us_title'][:30]:<30} | {t['us_points']}pts | {duration:>10} | {date}"
         lines.append(line)
 
         total_duration += t["duration_seconds"]
         total_points += t["us_points"]
-        if t["variance_percent"] != 0:
-            variances.append(t["variance_percent"])
 
     # Calcular promedios
-    avg_variance = sum(variances) / len(variances) if variances else 0
     avg_hours_per_point = (total_duration / 3600) / total_points if total_points > 0 else 0
 
     footer = f"\n\n📈 Promedios:\n"
     footer += f"   • Tiempo por punto: {avg_hours_per_point:.1f}h\n"
-    footer += f"   • Varianza promedio: {avg_variance:+.0f}%\n"
     footer += f"   • Total USs: {len(trackings)}\n"
     footer += f"   • Total puntos: {total_points}"
 

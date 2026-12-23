@@ -1,303 +1,76 @@
 # Skill: implement-us
 
-**Versión:** 2.1.0 (v1.3.0 del framework)
-**Última actualización:** 2026-02-27
+Implementa una Historia de Usuario (US) de punta a punta en 10 fases: contexto, BDD, plan, código, tests, calidad, documentación y reporte. Cada fase termina con una aprobación tuya (salvo la Fase 0), y todo lo que se puede comprobar con un comando se comprueba con un comando.
 
-Skill principal de Claude Dev Kit. Guía la implementación completa de una historia de usuario a través de 10 fases estructuradas, desde la validación del entorno hasta el reporte final.
-
----
-
-## Tabla de Contenidos
-
-- [Requisitos](#requisitos)
-- [Instalación](#instalación)
-- [Uso](#uso)
-- [Las 10 Fases](#las-10-fases)
-- [Diagramas Visuales](#diagramas-visuales)
-- [Artefactos](#artefactos)
-- [Configuración](#configuración)
-- [Perfiles de Customización](#perfiles-de-customización)
-- [Tracking de Tiempo](#tracking-de-tiempo)
-- [Protocolo de Recuperación ante Fallas](#protocolo-de-recuperación-ante-fallas)
-- [Referencia Técnica](#referencia-técnica)
-
----
-
-## Requisitos
-
-El entorno del proyecto destino debe satisfacer las siguientes precondiciones antes de invocar el skill:
-
-| Precondición | Verificación | Quién la valida |
-|---|---|---|
-| Python 3.10+ disponible | `python --version` | Usuario / Fase 0 |
-| Repositorio git inicializado | `git status` | Usuario |
-| Framework instalado en `.claude/` | `ls .claude/skills/implement-us/config.json` | Fase 0 |
-| Perfil de customización activo | Clave `profile` en `.claude/config.json` | Fase 0 |
-| `pylint` instalado | `python -m pylint --version` | Fase 0 |
-| `radon` instalado | `python -m radon --version` | Fase 0 |
-| `pytest` instalado | `python -m pytest --version` | Fase 0 |
-| `pytest-bdd` instalado (si aplica BDD) | `python -c "import pytest_bdd"` | Fase 0 |
-| Historia de usuario accesible | Documento local / Issue / Ticket | Confirmado en Fase 0 |
-
-La Fase 0 valida automáticamente estas condiciones al iniciar. Si alguna herramienta falta, el skill detiene la ejecución con un mensaje claro (fail-fast).
-
----
-
-## Instalación
-
-El skill se instala como parte del framework. Ver [Getting Started](../../../docs/user/getting-started.md) para instrucciones completas.
-
-```bash
-# Verificar que el skill está instalado correctamente
-ls .claude/skills/implement-us/config.json
-```
+> **Fuente de verdad:** [`skills/implement-us/skill.md`](../../../skills/implement-us/skill.md) (orquestador), [`conventions.md`](../../../skills/implement-us/conventions.md) y [`artifacts.md`](../../../skills/implement-us/artifacts.md). Esta documentación es el resumen para el usuario.
 
 ---
 
 ## Uso
 
-### Invocación básica
-
 ```bash
-/implement-us {US_ID}
-```
-
-### Opciones disponibles
-
-| Opción | Descripción | Ejemplo |
-|---|---|---|
-| `{US_ID}` | ID de la historia de usuario (requerido) | `US-001` |
-| `--producto {PRODUCT}` | Nombre del producto o módulo | `--producto mi_app` |
-| `--skip-bdd` | Saltar la generación de escenarios BDD | `--skip-bdd` |
-
-```bash
-# Ejemplos
 /implement-us US-001
-/implement-us US-001 --producto mi_app
-/implement-us US-001 --skip-bdd
-/implement-us US-001 --producto auth --skip-bdd
+/implement-us US-001 --producto mi_producto
 ```
 
-> **Nota:** `--skip-bdd` se puede especificar en CLI o declarar en `config.json` (`"skip_bdd": true`). La Fase 0 confirma la decisión con el usuario antes de continuar.
+Si la HU no lleva BDD no se indica al invocar: se decide en la Fase 0 y queda en el contexto.
 
----
+## Antes de empezar
 
-## Las 10 Fases
+- Framework instalado en `.claude/` (ver [Getting Started](../../user/getting-started.md)) y un perfil activo en `.claude/config.json`.
+- Si ningún perfil describe tu arquitectura, corré `/adapt-project` una vez: genera un perfil y una guía de diseño calibrados.
+- La Fase 0 verifica las herramientas (`pytest`, `pytest-cov`, `pylint`, `radon`, plugins del perfil, y `codeguard` si está) y se detiene si falta alguna.
 
-El skill ejecuta las fases en orden estricto. Cada fase tiene un **gate de entrada** (verifica artefactos de fases previas) y un **checklist de salida** (verifica que sus artefactos están en disco antes de cerrar).
+## Cómo se aprueba
 
-| Fase | Nombre | Aprobación requerida | Artefacto principal |
-|---|---|---|---|
-| 0 | Validación de Contexto | No | `docs/plans/{US_ID}-context.md` |
-| 1 | Generación de Escenarios BDD | Sí | `tests/features/{US_ID}.feature` |
-| 2 | Plan de Implementación | Sí | `docs/plans/{US_ID}-plan.md` |
-| 3 | Implementación | No | Archivos en `src/` |
-| 4 | Tests Unitarios | No | `tests/unit/test_*.py` |
-| 5 | Tests de Integración | No | `tests/integration/test_*.py` |
-| 6 | Validación BDD | No | Resultado de `pytest tests/features/` |
-| 7 | Quality Gates | No | `quality/reports/{US_ID}-quality.json` |
-| 8 | Documentación | Sí | Docstrings y comentarios en código |
-| 9 | Reporte Final | No | `docs/reports/{US_ID}-report.md` |
+Respondés con **tres palabras** y solo con ellas:
 
-Las fases 1 y 6 se saltan automáticamente si BDD no aplica (según la clasificación de la HU en Fase 0 o la opción `--skip-bdd`).
+| Respuesta | Efecto |
+|-----------|--------|
+| `aprobar` | La fase avanza |
+| `ajustar {indicación}` | El agente aplica lo indicado, revalida y vuelve a presentar |
+| `rechazar` | El agente pregunta el motivo y vuelve al paso o fase que corresponda |
 
-Para el detalle técnico de cada fase, ver los documentos individuales:
-[Fase 0](phase-0.md) · [Fase 1](phase-1.md) · [Fase 2](phase-2.md) · [Fase 3](phase-3.md) · [Fase 4](phase-4.md) · [Fase 5](phase-5.md) · [Fase 6](phase-6.md) · [Fase 7](phase-7.md) · [Fase 8](phase-8.md) · [Fase 9](phase-9.md)
+Cualquier otra respuesta (un "ok", una duda) no cuenta como aprobación. Hay **una aprobación por fase**, al final; la Fase 3 aprueba por componente y la Fase 0 no tiene.
 
----
+## Las 10 fases
 
-## Diagramas Visuales
+| Fase | Qué hace | Qué aprobás |
+|------|----------|-------------|
+| [0](phase-0.md) | Contexto, herramientas, quality gates, HU y decisión de BDD | — |
+| [1](phase-1.md) | Escenarios Gherkin | Escenarios |
+| [2](phase-2.md) | Plan de implementación con contratos | Plan |
+| [3](phase-3.md) | Código tarea por tarea, tests de caja negra primero | Cada componente |
+| [4](phase-4.md) | Tests unitarios de caja blanca y cobertura de ramas | Tests |
+| [5](phase-5.md) | Tests de integración por dependencia | Tests |
+| [6](phase-6.md) | Steps BDD ejecutados y verificaciones manuales | Resultado |
+| [7](phase-7.md) | Calidad de los archivos del plan | Resultado |
+| [8](phase-8.md) | Docstrings, arquitectura, CHANGELOG, README | Documentación |
+| [9](phase-9.md) | Reporte final y cierre del tracking | Reporte |
 
-Referencia gráfica del skill: flujo de ejecución con subgraphs temáticos, puntos de aprobación y loop de quality gates; más mapa de artefactos por fase.
+Sin BDD se omiten las fases 1 y 6. Diagramas: [diagrams.md](diagrams.md).
 
-→ [Ver diagramas Mermaid](diagrams.md)
+## Qué guía a qué
 
----
+El **plan** define *qué* se implementa; el **perfil** (`customizations/{perfil}.json`) y su **guía** (`guides/{perfil}.md`) definen *cómo*. Los umbrales de calidad viven en el `pyproject.toml` del proyecto: el perfil solo los sugiere. Ante una discrepancia manda el documento de arquitectura del proyecto, después el perfil y después lo que ya hace el código.
+
+## Perfiles
+
+`pyqt-mvc`, `fastapi-rest`, `flask-rest`, `flask-webapp`, `generic-python`, `hexagonal-ddd-bc` y `clean-architecture-bc`. El detalle de cada uno está en su guía (`skills/implement-us/guides/`). Para listarlos con su descripción:
+
+```bash
+jq -r '"\(.profile_metadata.name): \(.profile_metadata.description)"' .claude/skills/implement-us/customizations/*.json
+```
+
+## Retomar y volver atrás
+
+- **Retomar:** el tracking es la autoridad. Una fase completada en el tracking es una fase aprobada. El orquestador retoma la fase en curso o la primera de `phases` sin completar.
+- **Volver a una fase anterior:** si una fase falla por algo cuyo origen está antes (un plan incompleto), se repite esa fase y todas las siguientes hasta la que falló. Aprobás de nuevo solo lo que cambió. Tras 2 intentos fallidos, el agente se detiene y te informa.
+
+## Tracking de tiempo
+
+Registra el tiempo **real** por fase y por tarea (el skill no maneja estimaciones). Comandos de usuario: `/track-pause`, `/track-resume`, `/track-status`, `/track-report`, `/track-history`. Arquitectura: [tracking](../../developer/architecture/tracking.md).
 
 ## Artefactos
 
-Cada ejecución produce artefactos en rutas canónicas. Las rutas base se configuran en `documentation_config` dentro de `config.json`.
-
-| Artefacto | Ruta canónica | Generado en |
-|---|---|---|
-| Contexto de ejecución | `docs/plans/{US_ID}-context.md` | Fase 0 |
-| Escenarios BDD | `tests/features/{US_ID}.feature` | Fase 1 |
-| Steps BDD | `tests/step_defs/{US_ID}_steps.py` | Fase 1 |
-| Plan de implementación | `docs/plans/{US_ID}-plan.md` | Fase 2 |
-| Código fuente | `src/` (estructura según perfil) | Fase 3 |
-| Tests unitarios | `tests/unit/test_*.py` | Fase 4 |
-| Tests de integración | `tests/integration/test_*.py` | Fase 5 |
-| Reporte de calidad | `quality/reports/{US_ID}-quality.json` | Fase 7 |
-| Reporte final | `docs/reports/{US_ID}-report.md` | Fase 9 |
-
----
-
-## Configuración
-
-La configuración vive en dos archivos:
-- `.claude/config.json` — generado por el instalador (o por `/adapt-project`), determina el **perfil activo** (clave `profile`).
-- `.claude/skills/implement-us/customizations/{profile}.json` — valores reales del perfil activo (rutas, umbrales, patrones). Es lo que leen las fases, no `.claude/skills/implement-us/config.json` (que es solo el config base genérico, igual en todo proyecto).
-
-### Variables principales
-
-```json
-{
-  "variables": {
-    "architecture_pattern": "mvc",
-    "component_type": "Panel",
-    "component_path": "app/presentacion/{name}/",
-    "test_framework": "pytest",
-    "product": "mi_app"
-  }
-}
-```
-
-### Quality Gates
-
-Los umbrales se leen en Fase 0 y se registran en `context.md`. La Fase 7 los usa para validar.
-
-```json
-{
-  "quality_gates": {
-    "pylint":                 { "min_score": 8.0 },
-    "cyclomatic_complexity":  { "max_per_function": 10 },
-    "maintainability_index":  { "min_score": 20 },
-    "coverage":               { "min_percent": 95.0 }
-  }
-}
-```
-
-Si no existe `.pylintrc` o `pytest.ini` en el proyecto, la Fase 0 los crea con valores por defecto tomados del perfil activo (`customizations/{profile}.json`).
-
-### Rutas de artefactos
-
-```json
-{
-  "documentation_config": {
-    "plan_path":   "docs/plans/",
-    "report_path": "docs/reports/",
-    "adr_path":    "docs/architecture/decisions/"
-  },
-  "test_framework_config": {
-    "features_path":        "tests/features/",
-    "steps_path":           "tests/step_defs/",
-    "unit_test_path":       "tests/unit/",
-    "integration_test_path":"tests/integration/"
-  }
-}
-```
-
----
-
-## Perfiles de Customización
-
-Los perfiles sobrescriben valores del `config.json` base para adaptarse al stack tecnológico del proyecto. Se definen en `.claude/skills/implement-us/customizations/`.
-
-| Perfil | Stack | Archivo |
-|---|---|---|
-| `pyqt-mvc` | PyQt6 + MVC | `customizations/pyqt-mvc.json` |
-| `fastapi-rest` | FastAPI + Layered | `customizations/fastapi-rest.json` |
-| `flask-rest` | Flask REST + Layered | `customizations/flask-rest.json` |
-| `flask-webapp` | Flask WebApp + BFF | `customizations/flask-webapp.json` |
-| `generic-python` | Python genérico | `customizations/generic-python.json` |
-| `hexagonal-ddd-bc` | Python DDD Hexagonal BC-first | `customizations/hexagonal-ddd-bc.json` |
-| `clean-architecture-bc` | FastAPI + SQLAlchemy async, Clean Architecture BC-first | `customizations/clean-architecture-bc.json` |
-
-El instalador fusiona `config.json` base + el perfil seleccionado al momento de instalar (`--profile {perfil}`) para los 7 perfiles, y escribe la clave `profile` en `.claude/config.json`.
-
-**¿Ninguno encaja?** Corré `/adapt-project` una vez — diagnostica la arquitectura real del proyecto y genera un perfil custom calibrado en vez de forzar uno bundleado.
-
----
-
-## Tracking de Tiempo
-
-El skill integra tracking automático de tiempo. Cada fase registra su inicio y fin mediante directivas bash en el archivo de fase.
-
-| Comando | Descripción |
-|---|---|
-| `/track-pause [razón]` | Pausar el tracking activo |
-| `/track-resume` | Reanudar el tracking |
-| `/track-status` | Ver estado actual y tiempo acumulado |
-| `/track-report {US_ID}` | Generar reporte para la US |
-
-El tracking acumula datos empíricos de performance del agente (tiempos reales por fase y por tarea).
-
----
-
-## Protocolo de Recuperación ante Fallas
-
-Si una fase falla:
-
-1. Leer el output completo del error sin asumir la causa
-2. Identificar la fase donde se origina el problema
-3. Aplicar la corrección en esa fase
-4. Re-ejecutar la fase completa (no solo el paso que falló)
-5. Verificar el checklist de salida antes de avanzar
-6. Si después de 2 intentos autónomos la fase sigue fallando — informar al usuario y detener
-
-Las fases de testing (4, 5, 6, 7) incluyen un árbol de decisión específico para clasificar el origen del fallo.
-
----
-
-## Referencia Técnica
-
-### Archivos del skill
-
-```
-.claude/skills/implement-us/
-├── skill.md                   # Definición principal (entrada del skill)
-├── config.json                # Configuración base
-├── artifacts.md               # Contrato de artefactos del skill
-├── conventions.md             # Convenciones globales de ejecución
-├── phases/
-│   ├── phase-0-validation.md
-│   ├── phase-1-bdd.md
-│   ├── phase-2-planning.md
-│   ├── phase-3-implementation.md
-│   ├── phase-4-unit-tests.md
-│   ├── phase-5-integration-tests.md
-│   ├── phase-6-bdd-validation.md
-│   ├── phase-7-quality-gates.md
-│   ├── phase-8-documentation.md
-│   └── phase-9-final-report.md
-├── templates/                 # Templates de artefactos
-└── customizations/            # Perfiles por stack
-```
-
-Skill hermano (no vive dentro de `implement-us/`): `.claude/skills/adapt-project/skill.md` — calibración inicial del proyecto, ver sección [Perfiles de Customización](#perfiles-de-customización).
-
-### Flujo de datos entre fases
-
-El archivo `docs/plans/{US_ID}-context.md` es la única fuente de verdad compartida entre fases. Se genera en Fase 0 y todas las fases siguientes lo leen como punto de partida. Evita dependencias de la memoria de conversación.
-
-```mermaid
-flowchart LR
-    F0["Fase 0"] --> CTX[/"context.md"/]
-    CTX --> F1["Fase 1"] --> FEAT[/".feature"/]
-    CTX --> F2["Fase 2"] --> PLAN[/"plan.md"/]
-    PLAN --> F3["Fase 3"] --> SRC[/"src/"/]
-    PLAN --> F4["Fase 4"] --> UNIT[/"tests/unit/"/]
-    PLAN --> F5["Fase 5"] --> INT[/"tests/integration/"/]
-    CTX --> F6["Fase 6"] -.->|"ejecuta pytest"| FEATS[/"features/"/]
-    CTX --> F7["Fase 7"] -->|"ejecuta quality tools"| QJ[/"quality.json"/]
-    PLAN --> F8["Fase 8"] -.->|"documenta"| SRC
-    PLAN --> F9["Fase 9"]
-    QJ --> F9
-    F9 --> REP[/"report.md"/]
-```
-
-### Convenciones de ejecución
-
-- El orden de los pasos dentro de cada fase es **estricto**.
-- El **Paso 1 de cada fase es siempre imperativo** (`🔴`): iniciar tracking.
-- Cada fase verifica que sus artefactos de entrada **existen en disco** antes de comenzar.
-- Cada fase verifica que sus artefactos de salida **existen en disco** antes de cerrar.
-- Las fases con `approval_required: true` incluyen un bloque STOP explícito antes de avanzar.
-
-### Historial de versiones del skill
-
-| Versión | Framework | Cambios principales |
-|---|---|---|
-| 2.1.0 | v1.3.0 | 24 discrepancias resueltas: umbrales desde config, rutas canónicas, instrucciones de templates, `steps_template` en Fase 6, mapeo quality.json en Fase 9 |
-| 2.0.0 | v1.2.0 | 42 hallazgos corregidos: gates de entrada/salida, protocolo de recuperación, árbol de decisión de fallas, skip-bdd explícito |
-| 1.0.0 | v1.0.0 | Versión inicial generalizada para 5 perfiles |
+Mapa completo con productor, consumidor y comando de verificación: [`artifacts.md`](../../../skills/implement-us/artifacts.md).

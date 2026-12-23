@@ -126,38 +126,21 @@ def generate_full_report(tracking_data: Dict[str, Any]) -> str:
 
     # Métricas Finales
     report += "\n---\n\n## 📊 Métricas Finales\n\n"
-    report += "| Métrica | Estimado | Real | Varianza |\n"
-    report += "|---------|----------|------|----------|\n"
+    report += "| Métrica | Valor |\n"
+    report += "|---------|-------|\n"
 
-    est_total = summary['estimated_total_minutes']
     act_total = summary['actual_total_minutes']
-    var_total = summary['variance_minutes']
-    var_pct = summary['variance_percent']
-
-    report += f"| **Tiempo total** | {est_total}m ({est_total/60:.1f}h) | "
-    report += f"{act_total}m ({act_total/60:.1f}h) | "
-    variance_sign = "+" if var_total >= 0 else ""
-    report += f"{variance_sign}{var_total}m ({variance_sign}{var_pct:.1f}%) |\n"
+    report += f"| **Tiempo en tareas** | {act_total}m ({act_total/60:.1f}h) |\n"
 
     if metadata['us_points'] > 0:
-        est_per_point = est_total / metadata['us_points']
-        act_per_point = act_total / metadata['us_points']
-        var_per_point = act_per_point - est_per_point
-        report += f"| **Por punto** | {est_per_point:.1f}m/punto | "
-        report += f"{act_per_point:.1f}m/punto | "
-        variance_sign = "+" if var_per_point >= 0 else ""
-        report += f"{variance_sign}{var_per_point:.1f}m/punto |\n"
+        report += f"| **Por punto** | {act_total / metadata['us_points']:.1f}m/punto |\n"
 
-    report += f"| **Tareas totales** | {summary['total_tasks']} | {summary['completed_tasks']} | - |\n"
+    report += f"| **Tareas completadas** | {summary['completed_tasks']} de {summary['total_tasks']} |\n"
 
     # Insights
     report += "\n---\n\n## 💡 Insights\n\n"
     if timeline['completed_at']:
         report += "- ✅ Implementación completada exitosamente\n"
-    if var_pct > 25:
-        report += f"- ⚠️ Varianza de +{var_pct:.1f}% sobre estimado (considerar para futuras USs de {metadata['us_points']} puntos)\n"
-    elif var_pct < -10:
-        report += f"- ✅ Implementación más rápida de lo estimado ({var_pct:.1f}%)\n"
 
     return report
 

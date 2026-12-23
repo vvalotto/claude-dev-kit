@@ -203,16 +203,12 @@ En skill.md, especifica tracking:
 ```markdown
 ## Tracking
 
-Este skill usa tracking automático:
-
-- Fase 0: Estimado 5 min
-- Fase 1: Estimado 10 min
-- Fase 2: Estimado 5 min
-
-Total: ~20 minutos
+Este skill registra tiempo real con `python .claude/tracking/tracker_cli.py`
+(`start-phase`, `end-phase`, `status`, `end`), en una sección 🔴 Acción Requerida
+de cada archivo de fase. No hay estimaciones.
 ```
 
-Claude Code detectará esto y trackeará automáticamente.
+El tracking no es automático por sí solo: funciona porque cada fase contiene esas directivas bash.
 
 ---
 

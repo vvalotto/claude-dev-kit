@@ -7,7 +7,7 @@
     "description": "Implementador asistido de Historias de Usuario siguiendo el patrón arquitectónico configurado para el proyecto",
     "author": "Claude Dev Kit",
     "created": "2026-02-13",
-    "last_updated": "2026-02-27"
+    "last_updated": "2026-12-23"
   },
 
   "_comment_variables": "Variables globales del skill - Pueden ser sobrescritas por perfiles de customización",
@@ -59,39 +59,6 @@
         "generic": "pytest"
       }
     },
-    "base_class": {
-      "default": "object",
-      "description": "Clase base para componentes del proyecto",
-      "examples": {
-        "pyqt": "QWidget, ModeloBase",
-        "fastapi": "BaseModel, BaseService",
-        "flask-rest": "Resource, BaseService",
-        "flask-webapp": "MethodView, BaseService",
-        "generic": "object"
-      }
-    },
-    "domain_context": {
-      "default": "application",
-      "description": "Contexto de dominio del proyecto",
-      "examples": {
-        "pyqt": "presentacion, dominio",
-        "fastapi": "api, domain",
-        "flask-rest": "blueprints, services",
-        "flask-webapp": "views, templates",
-        "generic": "domain"
-      }
-    },
-    "project_root": {
-      "default": ".",
-      "description": "Raíz del proyecto relativa al working directory",
-      "examples": {
-        "pyqt": "app/",
-        "fastapi": "src/",
-        "flask-rest": "app/",
-        "flask-webapp": "app/",
-        "generic": "."
-      }
-    },
     "product": {
       "default": "main",
       "description": "Nombre del producto o módulo principal",
@@ -99,141 +66,24 @@
     }
   },
 
-  "_comment_phases": "Definición de las 9 fases del skill - No modificar el orden",
 
-  "phases": {
-    "0": {
-      "name": "Validación de Contexto",
-      "description": "Verificar que el proyecto tiene todo lo necesario para implementar la US",
-      "duration_min": 5,
-      "duration_max": 10,
-      "approval_required": false,
-      "agent_file": "phases/phase-0-validation.md"
-    },
-    "1": {
-      "name": "Generación de Escenarios BDD",
-      "description": "Crear escenarios BDD en formato Gherkin para la US",
-      "duration_min": 15,
-      "duration_max": 30,
-      "approval_required": true,
-      "agent_file": "phases/phase-1-bdd.md",
-      "output_template": "templates/bdd/scenario.feature"
-    },
-    "2": {
-      "name": "Generación de Plan de Implementación",
-      "description": "Crear plan detallado con tareas y dependencias",
-      "duration_min": 20,
-      "duration_max": 40,
-      "approval_required": true,
-      "agent_file": "phases/phase-2-planning.md",
-      "output_template": "templates/planning/implementation-plan.md"
-    },
-    "3": {
-      "name": "Implementación",
-      "description": "Implementar el código según el plan aprobado",
-      "duration_min": 60,
-      "duration_max": 180,
-      "approval_required": false,
-      "agent_file": "phases/phase-3-implementation.md"
-    },
-    "4": {
-      "name": "Tests Unitarios",
-      "description": "Crear tests unitarios para cada componente",
-      "duration_min": 30,
-      "duration_max": 60,
-      "approval_required": false,
-      "agent_file": "phases/phase-4-unit-tests.md",
-      "output_template": "templates/testing/test-unit.py.tpl"
-    },
-    "5": {
-      "name": "Tests de Integración",
-      "description": "Crear tests end-to-end validando flujos completos",
-      "duration_min": 30,
-      "duration_max": 60,
-      "approval_required": false,
-      "agent_file": "phases/phase-5-integration-tests.md",
-      "output_template": "templates/testing/test-integration.py.tpl"
-    },
-    "6": {
-      "name": "Validación BDD",
-      "description": "Ejecutar escenarios BDD y validar comportamiento esperado",
-      "duration_min": 15,
-      "duration_max": 30,
-      "approval_required": false,
-      "agent_file": "phases/phase-6-bdd-validation.md"
-    },
-    "7": {
-      "name": "Quality Gates",
-      "description": "Validar métricas de calidad (Pylint, CC, MI, Coverage)",
-      "duration_min": 10,
-      "duration_max": 20,
-      "approval_required": false,
-      "agent_file": "phases/phase-7-quality-gates.md"
-    },
-    "8": {
-      "name": "Documentación",
-      "description": "Actualizar documentación técnica y ADRs",
-      "duration_min": 15,
-      "duration_max": 30,
-      "approval_required": true,
-      "agent_file": "phases/phase-8-documentation.md"
-    },
-    "9": {
-      "name": "Reporte Final",
-      "description": "Generar reporte de implementación con métricas y commits",
-      "duration_min": 10,
-      "duration_max": 15,
-      "approval_required": false,
-      "agent_file": "phases/phase-9-final-report.md",
-      "output_template": "templates/reporting/implementation-report.md"
-    }
-  },
 
-  "_comment_tracking": "Configuración del sistema de time tracking",
 
-  "tracking": {
-    "enabled": true,
-    "auto_start": true,
-    "auto_pause_on_approval": true,
-    "storage_path": ".claude/tracking/",
-    "report_format": "json",
-    "pause_reasons": [
-      "Esperando aprobación del usuario",
-      "Investigación de error",
-      "Consulta de documentación",
-      "Otra (especificar)"
-    ]
-  },
 
-  "_comment_quality_gates": "Umbrales de calidad requeridos - Fase 7 valida estos valores",
+  "_comment_quality_gates": "Umbrales SUGERIDOS: la Fase 0 los propone y el proyecto los fija en pyproject.toml; la Fase 7 mide contra pyproject.toml",
 
   "quality_gates": {
     "pylint": {
-      "enabled": true,
-      "min_score": 8.0,
-      "max_score": 10.0,
-      "config_file": ".pylintrc",
-      "exclude_patterns": ["tests/*", "migrations/*", "__pycache__/*"]
+      "min_score": 8.0
     },
     "cyclomatic_complexity": {
-      "enabled": true,
-      "max_per_function": 10,
-      "tool": "radon",
-      "exclude_patterns": ["tests/*"]
+      "max_per_function": 10
     },
     "maintainability_index": {
-      "enabled": true,
-      "min_score": 20,
-      "max_score": 100,
-      "tool": "radon",
-      "exclude_patterns": ["tests/*"]
+      "min_score": 20
     },
     "coverage": {
-      "enabled": true,
-      "min_percent": 95.0,
-      "tool": "pytest-cov",
-      "exclude_patterns": ["tests/*", "__init__.py"],
-      "report_formats": ["term", "html", "xml"]
+      "min_percent": 95.0
     }
   },
 
@@ -277,26 +127,6 @@
     "runner": "pytest-bdd",
     "feature_template": "templates/bdd/scenario.feature",
     "steps_template": "templates/bdd/steps.py",
-    "tag_prefix": "@US-",
-    "language": "es"
-  },
-
-  "_comment_documentation": "Configuración de documentación generada",
-
-  "documentation_config": {
-    "plan_path": "docs/plans/",
-    "report_path": "docs/reports/",
-    "adr_path": "docs/architecture/decisions/",
-    "format": "markdown",
-    "include_diagrams": false
-  },
-
-  "_comment_git": "Configuración de integración con Git",
-
-  "git_config": {
-    "auto_commit": false,
-    "commit_message_template": "feat({product}): {us_id} - {us_title}",
-    "branch_naming": "feature/{us_id}-{us_slug}",
-    "auto_push": false
+    "language": "keywords en inglés (Given/When/Then), texto en español, sin `# language:`"
   }
 }

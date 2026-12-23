@@ -1,0 +1,15 @@
+# Dependencias para desarrollar el kit y correr su suite (346 tests).
+# Python 3.10 o superior.
+#
+#   python3 -m venv .venv
+#   source .venv/bin/activate
+#   pip install -r requirements-dev.txt
+#   python -m pytest tests -q
+#
+# Estas son todas las que la suite necesita; los perfiles de los proyectos
+# destino (PyQt, FastAPI, Flask) declaran las suyas aparte.
+pytest>=8.4
+pytest-cov>=7.0
+pytest-bdd>=8.1
+pylint>=4.0
+radon>=6.0

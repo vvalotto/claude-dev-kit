@@ -1,6 +1,6 @@
 # Fase 2: Generación del Plan de Implementación
 
-**Objetivo:** Crear un plan detallado de implementación basado en la arquitectura configurada del proyecto.
+**Objetivo:** Crear un plan de implementación que traduzca cada criterio de aceptación de la HU en tareas concretas, según la arquitectura del proyecto, y obtener la aprobación del usuario.
 
 > **📌 Instrucción de ejecución:** Seguir este archivo de arriba a abajo, en el orden en que aparecen los pasos. No saltar ni reordenar.
 
@@ -8,13 +8,29 @@
 
 ## Paso 1 🔴 — Verificar precondiciones
 
-Confirmá que existe el archivo de contexto generado en Fase 0:
+Validá el contexto generado en Fase 0:
 
 ```bash
-ls docs/plans/{US_ID}-context.md
+python .claude/scripts/validate-setup.py --context {US_ID}
 ```
 
-Si no existe, **no avances** — ejecutá Fase 0 primero.
+Si falla, **no avances**: informá qué falta y completá Fase 0 primero.
+
+Leé `bdd` de `docs/plans/{US_ID}-context.md`. Si es `true`, verificá que existe el feature de la Fase 1:
+
+```bash
+ls tests/features/{US_ID}-*.feature
+```
+
+Si no existe, **no avances**: la Fase 1 quedó incompleta.
+
+Buscá un plan previo:
+
+```bash
+ls docs/plans/{US_ID}-plan.md 2>/dev/null
+```
+
+Si existe, preguntá al usuario **[reutilizar]** (conservalo y saltá al Paso 7 para volver a presentarlo) o **[rehacer]** (se sobrescribe en el Paso 5). No asumas ninguna.
 
 ---
 
@@ -28,93 +44,97 @@ python .claude/tracking/tracker_cli.py start-phase 2 "Generación del Plan de Im
 
 ---
 
-## Paso 3 — Identificar patrón y componentes
+## Paso 3 — Identificar patrón, criterios y componentes
 
-Leé el patrón activo del perfil (`.claude/skills/implement-us/customizations/{PROFILE}.json`, perfil registrado en `docs/plans/{US_ID}-context.md`), clave `variables.architecture_pattern.default`. Luego identificá los componentes a crear según la siguiente referencia:
-
-> **Componentes según patrón:**
->
-> **MVC (PyQt, Desktop UI):**
-> - Modelo (dataclass inmutable, lógica de negocio)
-> - Vista (interfaz gráfica, QWidget)
-> - Controlador (mediador entre modelo y vista)
-> - Dependencias: Factory, Coordinator (si aplica)
->
-> **Layered - FastAPI (Backend API async):**
-> - Schema (Pydantic models para validación)
-> - Service (lógica de negocio)
-> - Repository (acceso a datos)
-> - Router (endpoints HTTP)
-> - Dependencias: Dependency Injection (FastAPI Depends)
->
-> **Layered - Flask (Backend API sync):**
-> - API (Flask blueprints, endpoints REST)
-> - Domain (modelos de negocio, dataclasses)
-> - Repository (ABC interfaces + implementaciones)
-> - Mapper (conversión datos opcional)
-> - Dependencias: Singleton pattern (Configurador)
->
-> **Generic (Python genérico):**
-> - Module (módulo principal)
-> - Utils (utilidades si son necesarias)
-> - Dependencias: Según necesidad del proyecto
->
-> **Flask Webapp (BFF + SSR):**
-> - Leé `component_structure.page_feature` del perfil: define las capas (routes, API client, templates, assets frontend) y sus archivos
->
-> **Perfiles BC-first (Hexagonal DDD BC, Clean Architecture BC):**
-> - Leé `component_structure.bc_feature` del perfil: `base_path` indica dónde va cada BC y `implementation_order` lista los componentes a crear y el orden obligatorio (cada uno depende del anterior)
-> - Incluí en el plan solo los componentes de esa lista que la US necesita, respetando el orden
+1. Leé `docs/plans/{US_ID}-context.md`: `architecture_pattern`, `architecture_doc`, `architecture_match`, `profile` y `us_file`.
+2. Leé el archivo `us_file` y numerá sus criterios de aceptación `AC1…ACn` (`{M}` = cantidad). Si `bdd: true`, leé también el `.feature`: sus escenarios `ACn — …` indican qué comportamiento debe quedar implementado.
+3. Leé `component_structure` del perfil activo (`.claude/skills/implement-us/customizations/{profile}.json`). De ahí salen los componentes posibles, sus archivos y sus rutas (`base_path`).
+4. Si `architecture_doc` no es `none`, leelo: sus convenciones tienen prioridad sobre el perfil.
+5. Si `architecture_match` es `false`, avisalo en el plan: el perfil no coincide con el código real, y los componentes se definen según el patrón del proyecto.
+6. **Contrato.** Para cada componente, derivá sus firmas públicas a partir de los criterios (AC), de las reglas de la guía de diseño del perfil (`design_guide`) y del `architecture_doc`. No inventes clases base ni rutas de import: si el proyecto ya tiene una clase base, usala.
+7. **Perfiles BC-first** (`bc_feature`): `implementation_order` es el orden obligatorio. Incluí solo los componentes de esa lista que la US necesita, respetando el orden.
 
 ---
 
-## Paso 4 — Identificar dependencias y puntos de integración
+## Paso 4 — Identificar dependencias e integración
 
-- Componentes externos que la US necesita consumir
-- Servicios o módulos existentes que deben integrarse
-- Patrones del proyecto que deben aplicarse
+1. Revisá el código existente en las rutas de `base_path` de los componentes y en los puntos de registro del perfil (por ejemplo Factory/Coordinator, `app/__init__.py`, contenedor de dependencias).
+2. Armá una tabla con una fila por cada elemento que la US toca:
 
----
+   | Elemento | ¿Existe? | Acción |
+   |---|---|---|
+   | `{nombre}` (`{ruta}`) | sí / no | reutilizar / modificar / crear |
 
-## Paso 5 — Generar checklist de tareas
-
-Organizar en secciones:
-1. **Componentes principales** (según patrón arquitectónico)
-2. **Integración** (conexión con componentes existentes)
-
-> **Nota:** Tests → Fases 4, 5 y 6. Quality gates → Fase 7. No incluirlos en el plan.
+3. Dependencias de otras US: solo las que declara la HU. Si no declara ninguna, escribí "ninguna".
+4. Librerías externas nuevas: listalas, pero no las instales en esta fase.
+5. Si algo imprescindible no existe y no es parte de la US, marcalo `⚠ bloqueante` y planteáselo al usuario en el Paso 7. No lo resuelvas por tu cuenta.
 
 ---
 
-## Paso 6 🔴 — Verificar existencia del plan
+## Paso 5 — Generar el plan
 
-Antes de presentarlo al usuario, confirmá que el archivo fue generado en disco:
+Escribí `docs/plans/{US_ID}-plan.md` usando `.claude/templates/planning/implementation-plan.md` como estructura. Si el perfil define `snippets.integration_checklist`, usalo como guía de la tarea de integración.
+
+**Reglas del plan:**
+
+- **Una tarea = un componente.** Cada tarea lleva un único checkbox con el formato `- [ ] T{n} — {Componente} ({tipo})`; los archivos van debajo como subitems **sin** checkbox, con su responsabilidad, el `Contrato:` y la línea `Cubre: AC1, AC2`. La Fase 3 marca el checkbox al terminar la tarea y usa `T{n}` para identificarla.
+- **Contrato.** Cada tarea lleva `Contrato:` con las firmas públicas como subitems (nombre, parámetros con tipo, retorno y, tras un guion largo, excepciones y precondiciones relevantes). Si el componente no tiene API propia (cableado, templates, CSS, JavaScript), escribí `Contrato: ninguno — {motivo}`; no puede quedar vacío. En la Fase 3 los tests de caja negra se diseñan a partir de este contrato, antes de implementar.
+- **Trazabilidad.** La matriz `ACn → tareas` incluye todos los criterios. Un criterio sin tarea significa que el plan está incompleto.
+- **Orden.** Primero las tareas que no dependen de otras (modelo/schema antes que controlador/router). En perfiles BC-first, el `implementation_order` del perfil: cada tarea solo requiere que su dependencia exista e importe, no que esté testeada.
+- **Integración.** Es la última tarea (conexión con los elementos existentes que el Paso 4 marcó como `modificar`).
+- **Fuera del plan:** tests (Fases 4, 5 y 6), quality gates (Fase 7), documentación y reporte. Tampoco estimaciones de tiempo.
+
+---
+
+## Paso 6 🔴 — Validar el plan
 
 ```bash
-ls docs/plans/{US_ID}-plan.md
+python .claude/scripts/validate-setup.py --plan {US_ID} --criteria {M}
 ```
 
-Si no existe, generalo siguiendo el template antes de continuar.
+Comprueba que:
+
+- existe `docs/plans/{US_ID}-plan.md`;
+- no quedaron placeholders sin completar (`{COMPONENT_1_NAME}`, `{US_ID}`, etc.);
+- hay al menos una tarea con el formato `- [ ] T{n} — …`, con numeración consecutiva;
+- cada tarea declara `Contrato:` con firmas como subitems o `ninguno — motivo`;
+- cada `AC1…AC{M}` aparece en el `Cubre:` de al menos una tarea;
+- ninguna tarea cita un criterio inexistente.
+
+Si falla, corregí el plan y volvé a ejecutarlo. No avances al Paso 7 hasta que pase.
 
 ---
 
-## Paso 7 🔴 — STOP — Checkpoint de aprobación
+## Paso 7 🔴 — Obtener aprobación del usuario
 
-**No avances a Fase 3 hasta que:**
-1. `docs/plans/{US_ID}-plan.md` exista en disco ✅
-2. El usuario haya respondido explícitamente con aprobación del plan
+Presentá:
 
-Presentá el plan al usuario y esperá su respuesta antes de continuar. El usuario puede solicitar ajustes — incorporalos y volvé a presentar.
+- la ruta del plan;
+- la matriz `ACn → tareas`;
+- el contrato de cada tarea (las firmas que la Fase 3 testeará y luego implementará);
+- la lista de tareas en su orden de ejecución;
+- los elementos `⚠ bloqueante`, si hay;
+- el resultado del Paso 6.
+
+Pedí una de estas tres respuestas (vocabulario común, ver `conventions.md`):
+
+- **[aprobar]** — se avanza.
+- **[ajustar {indicación}]** — modificá el plan, repetí el Paso 6 y volvé a presentar.
+- **[rechazar]** — descartá el plan y volvé al Paso 3.
+
+Cualquier otra respuesta no se interpreta: preguntá cuál de las tres opciones corresponde. Solo **[aprobar]** avanza.
 
 ---
 
 ## ✅ Checklist de Salida
 
-Antes de avanzar a Fase 3, confirmá que:
-- [ ] `docs/plans/{US_ID}-plan.md` existe en disco: `ls docs/plans/{US_ID}-plan.md`
-- [ ] El plan fue presentado al usuario
-- [ ] El usuario aprobó el plan explícitamente
-- [ ] Tracking de Fase 2 cerrado
+- [ ] `docs/plans/{US_ID}-plan.md` existe en disco.
+- [ ] `validate-setup.py --plan {US_ID} --criteria {M}` pasó sin errores.
+- [ ] Todos los criterios `AC1…AC{M}` están cubiertos por al menos una tarea.
+- [ ] Cada tarea tiene su `Contrato:` y el usuario lo aprobó junto con el plan.
+- [ ] El usuario respondió **[aprobar]**.
+
+Si algún ítem queda sin marcar, no cierres la fase.
 
 ---
 
@@ -124,249 +144,8 @@ Antes de avanzar a Fase 3, confirmá que:
 python .claude/tracking/tracker_cli.py end-phase 2
 ```
 
----
-
-## 📖 Template de Output
-
-**Archivo de salida:** `docs/plans/{US_ID}-plan.md`
-
-> **Prioridad de templates:** Si existe `.claude/templates/planning/implementation-plan.md`, usalo
-> como base estructural. Si no existe, usá el template embebido a continuación.
-
-El plan generado debe seguir esta estructura:
-
-```markdown
-# Plan de Implementación: {US_ID} - {US_TITLE}
-
-**Patrón:** {ARCHITECTURE_PATTERN}
-**Producto:** {PRODUCT}
-
-## Componentes a Implementar
-
-### 1. {COMPONENT_NAME} ({ARCHITECTURE_PATTERN})
-- [ ] {COMPONENT_PATH}/file1.py
-  - Descripción breve del componente
-  - Responsabilidades principales
-- [ ] {COMPONENT_PATH}/file2.py
-  ...
-
-### 2. Integración
-- [ ] Descripción de integración
-  - Puntos de conexión con componentes existentes
-
-**Estado:** 0/N tareas completadas
-```
-
----
-
-## 📖 Ejemplos de Output por Stack
-
-### Ejemplo 1: PyQt/MVC - Panel UI
-
-```markdown
-# Plan de Implementación: US-001 - Mostrar información de estado
-
-**Patrón:** MVC
-**Producto:** ux_monitor
-
-## Componentes a Implementar
-
-### 1. Panel Estado (MVC)
-- [ ] app/presentacion/paneles/estado/modelo.py
-  - EstadoModelo: dataclass inmutable con datos del estado
-  - Hereda de ModeloBase
-- [ ] app/presentacion/paneles/estado/vista.py
-  - EstadoVista: QWidget con layout y labels
-  - Hereda de QWidget
-- [ ] app/presentacion/paneles/estado/controlador.py
-  - EstadoControlador: mediador entre modelo y vista
-  - Maneja eventos y actualización de vista
-
-### 2. Integración con Comunicación
-- [ ] Conectar ServicioDatos → EstadoControlador
-  - Suscripción a actualizaciones de datos
-  - Callback para actualizar modelo
-
-### 3. Integración con mecanismo de composición
-- [ ] Registrar en el mecanismo de composición del perfil activo
-  - Para PyQt/MVC: agregar controlador a Factory y Coordinator
-  - Para otros patrones: registrar en el mecanismo correspondiente (DI container, app factory, etc.)
-
-**Estado:** 0/5 tareas completadas
-```
-
-### Ejemplo 2: FastAPI - Endpoint REST
-
-```markdown
-# Plan de Implementación: US-002 - Endpoint de consulta de usuarios
-
-**Patrón:** Layered Architecture
-**Producto:** api_users
-
-## Componentes a Implementar
-
-### 1. User Endpoint (Layered)
-- [ ] app/domain/schemas/user_schema.py
-  - UserResponse: Pydantic model para respuesta
-  - UserFilter: Pydantic model para filtros
-- [ ] app/services/user_service.py
-  - UserService: lógica de negocio
-  - Método get_users(filter: UserFilter)
-- [ ] app/repositories/user_repository.py
-  - UserRepository: acceso a datos
-  - Query con filtros dinámicos
-- [ ] app/api/v1/routers/users.py
-  - GET /users endpoint
-  - Dependency injection de UserService
-
-### 2. Integración
-- [ ] Configurar dependency injection
-  - Registrar UserService en dependencies.py
-  - Configurar repository con session de BD
-
-**Estado:** 0/5 tareas completadas
-```
-
-### Ejemplo 3: Flask REST - API Endpoint
-
-```markdown
-# Plan de Implementación: US-003 - API de consulta de productos
-
-**Patrón:** Layered Architecture (Flask)
-**Producto:** api_catalog
-
-## Componentes a Implementar
-
-### 1. Product API (Layered - 3 capas)
-
-#### Capa de Servicios (API Layer)
-- [ ] app/servicios/products/api.py
-  - Flask Blueprint con endpoints REST
-  - GET /api/products, GET /api/products/<id>, POST /api/products
-  - Validación de request.get_json()
-  - Serialización con jsonify()
-
-#### Capa General (Domain Layer)
-- [ ] app/general/products/product.py
-  - Dataclass Product (modelo de dominio)
-  - Lógica de negocio (validaciones)
-  - Método to_dict() para serialización
-
-#### Capa de Datos (Data Access Layer)
-- [ ] app/datos/products/repositorio.py
-  - ProductRepository (ABC interface)
-  - Métodos abstractos (get_all, get_by_id, create)
-- [ ] app/datos/products/memoria.py
-  - ProductRepositoryMemory (implementación in-memory)
-  - Storage en lista Python
-
-### 2. Configuración y Error Handling
-- [ ] app/servicios/products/errors.py
-  - Custom exceptions (ProductNotFound, ValidationError)
-  - Error handlers (@app.errorhandler)
-
-### 3. Integración
-- [ ] Registrar blueprint en app/__init__.py
-  - app.register_blueprint(products_bp)
-- [ ] Configurar Configurador singleton
-  - Inyectar repository en endpoints
-
-**Estado:** 0/6 tareas completadas
-```
-
-### Ejemplo 4: Flask Webapp - Página de Productos
-
-```markdown
-# Plan de Implementación: US-004 - Página de listado de productos
-
-**Patrón:** BFF + SSR
-**Producto:** webapp_catalog
-
-## Componentes a Implementar
-
-### 1. Backend (Routes + API Client)
-
-#### Routes (View Functions)
-- [ ] webapp/routes.py - Agregar routes de productos
-  - GET /products (listar productos)
-  - GET /products/<id> (detalle de producto)
-  - Llamar APIClient.get_products()
-  - render_template() con datos
-
-#### API Client (BFF Pattern)
-- [ ] webapp/api_client.py - Métodos de productos
-  - get_products() → requests.get('http://api:5050/api/products')
-  - get_product(id) → requests.get(f'http://api:5050/api/products/{id}')
-  - Manejo de errores HTTP (404, 500)
-
-### 2. Frontend (Templates + JavaScript + CSS)
-
-#### Templates (Jinja2 SSR)
-- [ ] webapp/templates/products/list.html
-  - Extends base.html
-  - Loop {% for product in products %}
-  - Inclusión de card component
-  - Manejo de caso vacío
-- [ ] webapp/templates/products/detail.html
-  - Detalle de producto individual
-  - Botones de acción
-
-#### Components (Partials)
-- [ ] webapp/templates/components/product_card.html
-  - Card reutilizable para mostrar producto
-
-#### JavaScript (Vanilla JS)
-- [ ] webapp/static/js/products.js
-  - Event handlers para botones
-  - Fetch API para updates dinámicos
-
-#### CSS
-- [ ] webapp/static/css/products.css
-  - Estilos específicos de productos
-
-### 3. Integración
-- [ ] Registrar routes en app/__init__.py
-- [ ] Configurar API_BASE_URL en config.py
-
-**Estado:** 0/8 tareas completadas
-```
-
-### Ejemplo 5: Generic Python - Módulo de Procesamiento
-
-```markdown
-# Plan de Implementación: US-005 - Procesador de datos
-
-**Patrón:** Generic
-**Producto:** data_processor
-
-## Componentes a Implementar
-
-### 1. Data Processor Module
-- [ ] src/processor/validator.py
-  - Clase DataValidator
-  - Métodos de validación de datos de entrada
-- [ ] src/processor/transformer.py
-  - Clase DataTransformer
-  - Lógica de transformación de datos
-- [ ] src/processor/processor.py
-  - Clase DataProcessor (orquestador)
-  - Integra validator y transformer
-
-### 2. Utilidades
-- [ ] src/processor/exceptions.py
-  - Excepciones custom para errores de procesamiento
-
-**Estado:** 0/4 tareas completadas
-```
-
----
-
-## 📖 Organización de Tareas
-
-1. **Secuencia bottom-up:** Empezar por capas inferiores (modelo, schema) hacia superiores (controlador, router)
-2. **Dependencias primero:** Componentes sin dependencias antes que los que dependen de otros
+Informá en una línea: `✅ Fase 2 completa: {N} tareas para {M} criterios`. Devolvé el control al orquestador (`skill.md`), que decide la próxima fase.
 
 ---
 
 **Fase anterior:** [Fase 1: Generación de Escenarios BDD](./phase-1-bdd.md)
-**Siguiente fase:** [Fase 3: Implementación Guiada por Tareas](./phase-3-implementation.md)

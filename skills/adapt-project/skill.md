@@ -1,199 +1,190 @@
 # Skill: adapt-project
 
-**Nombre del comando:** `/adapt-project`
+**Comando:** `/adapt-project`
 
-**Descripción:** Calibra el skill `implement-us` a la arquitectura real de un proyecto cuando ninguno de los perfiles bundleados en `customizations/` encaja tal cual. Se ejecuta **una sola vez**, después de instalar el Dev Kit y antes de la primera US.
+Calibra `implement-us` a la arquitectura real de un proyecto cuando ningún perfil de `customizations/` encaja tal cual. Genera un **perfil custom** (qué estructura y qué tests usa el proyecto), su **guía de diseño** (el *cómo*: clases base, reglas de dependencias, anti-patrones) y un documento de contexto. Se ejecuta **una vez por proyecto**, después de instalar el Dev Kit y antes de la primera US.
 
-**Cuándo usarlo:** Si al revisar la tabla de perfiles de `implement-us` (`skill.md` → sección "Perfiles Disponibles") ninguno describe la arquitectura real del proyecto — o si ya corriste una US y las rutas/patrones generados no coincidieron con el código real — corré este skill antes de seguir.
+> **📌 Instrucción de ejecución:** seguir este archivo de arriba a abajo. Convención común: `.claude/skills/implement-us/conventions.md` (aprobación con **aprobar / ajustar / rechazar**).
+
+**Cuándo usarlo:** si ningún perfil describe la arquitectura real del proyecto, o si una US ya corrida generó rutas y patrones que no coinciden con el código.
 
 ---
 
-## 🔴 Acción Requerida — Verificar que no exista ya una adaptación
-
-Antes de generar nada, verificá si el proyecto ya fue adaptado:
+## Paso 0 🔴 — ¿Ya hay una adaptación?
 
 ```bash
-cat .claude/config.json 2>/dev/null | jq -r '.profile'
-ls .claude/skills/implement-us/customizations/*-custom.json 2>/dev/null
-ls docs/plans/PROJECT-CONTEXT.md 2>/dev/null
+jq -r '.profile' .claude/config.json 2>/dev/null
+ls .claude/skills/implement-us/customizations/*-custom.json docs/plans/PROJECT-CONTEXT.md 2>/dev/null
 ```
 
-Si ya existe un perfil `*-custom.json` y/o `docs/plans/PROJECT-CONTEXT.md`:
+Si ya existe un perfil `*-custom.json` o `docs/plans/PROJECT-CONTEXT.md`, preguntá:
 
-> ⚠️ **Este proyecto ya tiene una adaptación previa.**
-> Perfil actual: `{profile}`
->
-> Respondé:
-> - **[actualizar]** para re-ejecutar el diagnóstico y sobrescribir la adaptación existente
-> - **[cancelar]** para no hacer cambios
+> ⚠️ **Este proyecto ya tiene una adaptación previa** (perfil `{profile}`).
+> - **[actualizar]**: se repite el diagnóstico. El perfil, la guía y el contexto actuales se renombran a `*.prev`, no se pisan.
+> - **[cancelar]**: no se hace ningún cambio.
 
-No avances sin una respuesta explícita si ya existe una adaptación previa.
+Esperá una de las dos respuestas. Sin adaptación previa, seguí con el Paso 1.
 
 ---
 
 ## Paso 1 🔴 — Diagnóstico del proyecto
 
-Explorá el proyecto **sin preguntarle nada al usuario todavía**. Usá `Glob`/`ls`/`Grep`/`Read` para relevar:
+Explorá el proyecto **sin preguntar nada todavía** (`Glob`, `ls`, `Grep`, `Read`):
 
-1. **Estructura de directorios real:**
-   - ¿La raíz del código es `src/`, `app/`, u otra?
-   - ¿Hay carpetas por Bounded Context (`src/{nombre}/...` repetido para varios nombres)?
-   - ¿Aparecen nombres de capa reconocibles: `domain/`, `application/`, `infrastructure/`, `api/` (hexagonal DDD) — o `entities/`, `use_cases/`, `interface_adapters/`, `frameworks/` (Clean Architecture) — o una estructura en capas simple (`services/`, `repositories/`, `schemas/`)?
+1. **Estructura real:** raíz del código (`src/`, `app/`, otra); si hay carpetas por Bounded Context; capas reconocibles (`domain/application/infrastructure/api`, `entities/use_cases/interface_adapters/frameworks`, `services/repositories/schemas`).
+2. **Tests:** dónde están (`tests/unit`, `tests/integration`…), runner, `conftest.py`, marcadores y plugins en `pyproject.toml` / `pytest.ini`.
+3. **Convenciones del código:** clases base existentes, cómo se nombran y organizan los componentes, cómo se inyectan las dependencias.
+4. **Documentación:** `CLAUDE.md`, `ARCHITECTURE.md`, `docs/architecture*.md`. Si declaran el patrón, ahorran preguntas.
+5. **Ubicación de las Historias de Usuario:** `docs/user-stories/`, `docs/plans/`, `requirements/` u otra.
 
-2. **Herramientas de calidad presentes:**
-   - `pyproject.toml` / `requirements*.txt`: ¿aparece `codeguard`? ¿`ruff`? ¿`pylint`?
-   - `.pylintrc`, `ruff.toml`, `pytest.ini` — umbrales ya configurados.
+Para elegir el perfil base más cercano, listá los disponibles:
 
-3. **Documentación existente:**
-   - Si existe `CLAUDE.md`, `ARCHITECTURE.md` o `docs/architecture*.md`, leelo — puede ya declarar el patrón arquitectónico y ahorrar preguntas del Paso 2.
+```bash
+jq -r '"\(.profile_metadata.name): \(.profile_metadata.description)"' .claude/skills/implement-us/customizations/*.json
+```
 
-4. **Ubicación de las Historias de Usuario:**
-   - Buscá en `docs/user-stories/`, `docs/plans/`, `requirements/`, o donde indique la documentación existente.
-
-**Presentá al usuario un resumen de lo detectado** antes de pasar al Paso 2:
+Presentá el resumen al usuario:
 
 ```
 📋 Diagnóstico del proyecto
 
-Estructura: {resumen} (ej. "src/{bc}/ con 6 BCs, capas domain/application/infrastructure/api")
-Patrón arquitectónico inferido: {patrón} (ej. "Hexagonal DDD BC-first")
-Herramientas de calidad detectadas: {lista}
-Ubicación de US: {path o "no detectada"}
+Estructura: {resumen}
+Patrón inferido: {patrón}
+Tests: {ubicación, runner, marcadores}
+Convenciones detectadas: {clases base, nombres}
+Ubicación de US: {ruta o "no detectada"}
 
-Perfil bundleado más cercano: {perfil} (ver tabla de perfiles en implement-us/skill.md)
+Perfil base más cercano: {perfil} — {por qué}
 ```
 
 ---
 
 ## Paso 2 🔴 — Preguntas guiadas
 
-Preguntá **solo lo que el Paso 1 no pudo inferir con confianza**. No repitas preguntas sobre algo ya detectado — confirmalo brevemente en su lugar ("Detecté X, ¿es correcto?").
+Preguntá **solo lo que el Paso 1 no pudo inferir con confianza**; lo detectado se confirma en una línea ("Detecté X, ¿es correcto?"). Candidatas:
 
-Preguntas candidatas (usar solo las necesarias):
+1. Patrón arquitectónico principal, si el diagnóstico fue ambiguo.
+2. Organización de módulos: por feature / Bounded Context o por capa técnica.
+3. Estructura real de los tests (carpetas por tipo, marcadores, fixtures compartidos).
+4. Clases base o convenciones que los componentes nuevos deben respetar y que el código no deja claras.
+5. Ubicación de las US, si no se encontró.
 
-1. **Patrón arquitectónico principal**, si el Paso 1 fue ambiguo o no hay bundleado que se le parezca.
-2. **Organización de módulos:** ¿por feature/Bounded Context o por capa técnica?
-3. **Herramienta de quality gates:** ¿pylint directo, `codeguard` (orquesta pylint+radon+designreviewer), o `ruff`?
-4. **Path canónico de las US**, si el Paso 1 no lo encontró.
+La herramienta de calidad (CodeGuard o pylint y radon) y los umbrales **no se preguntan acá**: los decide la Fase 0 de `implement-us` y viven en `pyproject.toml`.
 
-No avances al Paso 3 sin haber resuelto estos cuatro puntos, ya sea por inferencia confirmada o por respuesta del usuario.
+No avances al Paso 3 con puntos sin resolver.
 
 ---
 
-## Paso 3 🔴 — Generación de artefactos
+## Paso 3 🔴 — Generar los artefactos
 
-### 3.1 Perfil custom
+Nombre: `{slug}-custom`, con el slug del proyecto en kebab-case. **Nunca edites un perfil o guía bundleados**: una actualización del Dev Kit los pisaría y dejarían de servir de referencia para otros proyectos.
 
-Nombre del perfil: `{project_slug}-custom` (slug del nombre del proyecto/repo, kebab-case).
+### 3.1 Perfil
 
-1. **Elegí el perfil bundleado más cercano** como punto de partida, según lo relevado en el Paso 1 — ver la tabla de perfiles en `.claude/skills/implement-us/skill.md`. Ejemplos de mapeo:
-   - Capas `domain/application/infrastructure/api` + BCs → `hexagonal-ddd-bc.json`
-   - Capas `entities/use_cases/interface_adapters/frameworks` + BCs → `clean-architecture-bc.json`
-   - Arquitectura en capas simple sin BCs → `fastapi-rest.json` / `flask-rest.json` según el framework HTTP
-   - Sin patrón claro → `generic-python.json`
+Copiá el perfil base a `.claude/skills/implement-us/customizations/{slug}-custom.json` y adaptalo a lo relevado:
 
-2. **Copiá ese perfil** a `.claude/skills/implement-us/customizations/{project_slug}-custom.json`. **Nunca edites el perfil bundleado original** — así una futura actualización del Dev Kit no pisa la adaptación, y el perfil oficial queda disponible como referencia limpia.
+- `profile_metadata`: `name` = `{slug}-custom` (debe coincidir con el archivo), `display_name`, `description` del proyecto real, `based_on` = perfil base.
+- `variables`: `architecture_pattern.default`, `component_type` y `component_path` con las rutas reales.
+- `component_structure`: `base_path`, archivos por componente y `test_files` según la estructura real.
+- `test_framework_config`: `runner`, `fixtures_path`, `test_structure`, `markers` (formato `"nombre": "descripción"`) y plugins, según lo relevado en tests.
+- `quality_gates`: solo valores **sugeridos**, tomados de lo que el proyecto ya configure (`.pylintrc`, `pyproject.toml`). Si no hay nada, dejá los del perfil base.
+- `design_guide`: `guides/{slug}-custom.md` (ver 3.2).
 
-3. **Adaptá el contenido copiado** a lo relevado en los Pasos 1-2:
-   - `profile_metadata`: `name`, `display_name`, `description` describiendo el proyecto real.
-   - `variables.component_path.by_component`: rutas reales (verificadas contra la estructura real, no las del perfil bundleado).
-   - `component_structure`: ajustar `base_path`, `files.*.path`, `test_files` a la estructura real.
-   - `quality_gates`: reflejar la herramienta real (`codeguard` vs `pylint` directo) y los umbrales reales si existen en `.pylintrc`/`pyproject.toml`.
+### 3.2 Guía de diseño
 
-### 3.2 `.claude/config.json`
+Copiá la guía del perfil base a `.claude/skills/implement-us/guides/{slug}-custom.md` y adaptala: clases base reales, dirección de las dependencias, convenciones de nombres, anti-patrones y los comandos que verifican las reglas. Escribí solo lo que verificaste en el código o te confirmó el usuario; una regla inventada se convierte en un error en todas las US siguientes.
 
-Creá o actualizá `.claude/config.json` con la misma forma que genera el instalador (`install/installer.py::merge_configs()`):
+### 3.3 `.claude/config.json`
+
+Creá o actualizá el archivo con la forma que genera el instalador. La clave que se lee es `profile`:
 
 ```json
 {
-  "version": "<misma que install/config.json del Dev Kit instalado>",
-  "profile": "{project_slug}-custom",
+  "version": "<la de install/config.json del Dev Kit instalado>",
+  "profile": "{slug}-custom",
   "profile_name": "<display_name del perfil custom>",
   "adapted_at": "<timestamp ISO>",
-  "architecture_pattern": "<variables.architecture_pattern.default del perfil custom>",
-  "test_framework": "<variables.test_framework.default del perfil custom>",
-  "component_types": ["<variables.component_type.available del perfil custom>"],
-  "patterns": [],
-  "variables": {}
+  "architecture_pattern": "<variables.architecture_pattern.default>",
+  "test_framework": "<test_framework_config.runner>",
+  "component_types": ["<variables.component_type.available>"],
+  "patterns": []
 }
 ```
 
-Esta es la clave (`profile`) que Fase 0 de `implement-us` lee para determinar el perfil activo — con esto, `/implement-us` queda calibrado sin pasos manuales adicionales.
+### 3.4 Contexto del proyecto
 
-### 3.3 Doc de contexto de proyecto
-
-Creá `docs/plans/PROJECT-CONTEXT.md`:
+Creá `docs/plans/PROJECT-CONTEXT.md`. Lo que documenta sobre arquitectura, rutas y estructura **prevalece sobre el perfil** en la Fase 0 de `implement-us`.
 
 ```markdown
 # Contexto de Proyecto — {NOMBRE_PROYECTO}
 
 Generado por `/adapt-project` el {FECHA}.
 
-## Perfil Activo
-- **Perfil:** {project_slug}-custom
-- **Basado en:** {perfil bundleado usado como base}
+## Perfil activo
+- **Perfil:** {slug}-custom (basado en {perfil base})
 
-## Arquitectura Real
-{resumen del diagnóstico del Paso 1: estructura, capas, BCs}
+## Arquitectura real
+{resumen del diagnóstico: estructura, capas, BCs}
 
-## Decisiones Registradas en el Paso 2
-{cada pregunta respondida, con la respuesta}
+## Decisiones del Paso 2
+{cada pregunta con su respuesta}
 
-## Discrepancias Conocidas con Perfiles Bundleados
-{cualquier cosa que el perfil bundleado más cercano NO cubre bien y haya requerido ajuste manual adicional en el perfil custom}
+## Diferencias con el perfil base
+{lo que el perfil base no cubría y requirió ajuste}
 ```
 
 ---
 
-## Paso 4 🔴 — Validación
-
-1. **Verificá que las rutas generadas existen** en el proyecto real:
+## Paso 4 🔴 — Validar
 
 ```bash
-# Por cada path en component_structure.*.files.*.path del perfil custom (con {bc}/{nombre} como placeholders):
-ls -d {directorio_base_de_cada_path} 2>&1
+python .claude/scripts/validate-setup.py --profile {slug}-custom
 ```
 
-2. Si algún path base no existe todavía (ej. un Bounded Context nuevo que se creará en la primera US), **no es un error** — advertilo pero continuá:
+Comprueba que el JSON es válido, que están las claves que leen las fases, que los umbrales son números, que `design_guide` existe, que `.claude/config.json` apunta al perfil y que no es una copia sin adaptar.
 
-```
-⚠️ {path} no existe todavía en el proyecto — se creará durante la implementación.
-```
-
-3. Si algún path esperado según el diagnóstico del Paso 1 no aparece reflejado en el perfil generado, **es una inconsistencia real** — corregí el perfil antes de continuar.
-
-4. **Presentá el resumen final:**
-
-```
-✅ Proyecto adaptado
-
-Perfil generado: .claude/skills/implement-us/customizations/{project_slug}-custom.json
-Config actualizado: .claude/config.json (profile: {project_slug}-custom)
-Contexto de proyecto: docs/plans/PROJECT-CONTEXT.md
-
-Próximo paso: correr /implement-us para tu primera Historia de Usuario.
-```
+- **Errores:** corregilos y repetí el comando. No sigas con errores.
+- **Avisos de rutas inexistentes:** normales si el componente se crea en la primera US (un BC nuevo); revisalos igual.
+- Si el diagnóstico del Paso 1 mostró una ruta o capa que el perfil no refleja, es una inconsistencia real: corregí el perfil.
 
 ---
 
-## ✅ Checklist de Salida
+## Paso 5 — Aprobación
 
-Antes de dar por terminado el skill, confirmá que:
-- [ ] El Paso 1 relevó estructura real, herramientas de calidad y ubicación de US sin asumir nada del contexto de conversación
-- [ ] El Paso 2 solo preguntó lo que el Paso 1 no pudo inferir
-- [ ] `.claude/skills/implement-us/customizations/{project_slug}-custom.json` existe y **no** es una copia sin adaptar del perfil bundleado
-- [ ] `.claude/config.json` tiene `profile: "{project_slug}-custom"`
-- [ ] `docs/plans/PROJECT-CONTEXT.md` existe y documenta las decisiones tomadas
-- [ ] Las rutas del perfil custom fueron validadas contra la estructura real del proyecto
-- [ ] El usuario recibió el resumen final con el próximo paso sugerido
+> **🚫 STOP — Esperá la respuesta del usuario.**
+>
+> ```
+> ✅ Proyecto adaptado
+>
+> Perfil:  .claude/skills/implement-us/customizations/{slug}-custom.json
+> Guía:    .claude/skills/implement-us/guides/{slug}-custom.md
+> Config:  .claude/config.json (profile: {slug}-custom)
+> Contexto: docs/plans/PROJECT-CONTEXT.md
+> Diferencias con {perfil base}: {resumen en 3 líneas}
+> ```
+>
+> Respondé:
+> - **[aprobar]** para dar la adaptación por terminada
+> - **[ajustar {indicación}]** para corregir el perfil, la guía o el contexto
+> - **[rechazar]** para volver al Paso 1 o 2
+
+Solo **[aprobar]** cierra. Tras aprobar, informá: "Próximo paso: `/implement-us` con tu primera Historia de Usuario."
 
 ---
 
-## 📖 Referencia — Por qué no se edita un perfil bundleado directamente
+## ✅ Checklist de salida
 
-Los 7 perfiles en `customizations/` (`pyqt-mvc`, `fastapi-rest`, `flask-rest`, `flask-webapp`, `generic-python`, `hexagonal-ddd-bc`, `clean-architecture-bc`) son la referencia canónica del Dev Kit. Editarlos in-place para adaptarlos a un proyecto específico:
+- [ ] El diagnóstico relevó estructura, tests y convenciones sin asumir nada de la conversación
+- [ ] Solo se preguntó lo que el diagnóstico no pudo inferir
+- [ ] `{slug}-custom.json` existe, difiere del perfil base y su `design_guide` apunta a `{slug}-custom.md`
+- [ ] La guía describe reglas verificadas en el código real
+- [ ] `.claude/config.json` tiene `profile: "{slug}-custom"`
+- [ ] `docs/plans/PROJECT-CONTEXT.md` documenta las decisiones
+- [ ] `validate-setup.py --profile {slug}-custom` termina sin errores
+- [ ] El usuario respondió **[aprobar]**
 
-- Se pierde en la próxima actualización del Dev Kit (el instalador puede resincronizar `skills/`).
-- Contamina el perfil oficial con paths y decisiones de un solo proyecto, rompiendo su utilidad como plantilla para otros.
+---
 
-Por eso `/adapt-project` siempre copia a un nombre nuevo (`{project_slug}-custom.json`) y apunta `.claude/config.json` ahí.
+## 📖 Referencia: por qué no se editan los perfiles bundleados
+
+Los perfiles de `customizations/` y las guías de `guides/` son la referencia del Dev Kit. Editarlos en el lugar se pierde en la próxima actualización (el instalador puede resincronizar `skills/`) y contamina la plantilla con decisiones de un solo proyecto. Por eso `/adapt-project` copia a un nombre nuevo y apunta `.claude/config.json` ahí.

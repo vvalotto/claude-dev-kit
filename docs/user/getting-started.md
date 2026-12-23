@@ -42,9 +42,9 @@ Al finalizar, tendrás el framework instalado y una historia de usuario completa
 
 Antes de comenzar, asegúrate de tener:
 
-- ✅ **Python 3.9 o superior** instalado
+- ✅ **Python 3.10 o superior** instalado
   ```bash
-  python --version  # Debe mostrar 3.9+
+  python --version  # Debe mostrar 3.10+
   ```
 
 - ✅ **Git** instalado y configurado
@@ -204,7 +204,7 @@ cat > docs/user-stories/US-001.md << 'EOF'
 # US-001: Calculadora Simple
 
 **Prioridad:** Alta
-**Estimación:** 2 horas
+**Puntos:** 3
 
 ## Descripción
 
@@ -404,15 +404,13 @@ Al terminar la US:
 📊 Reporte de Tiempo - US-001
 
 Tiempo Total: 1h 45min
-Tiempo Estimado: 2h
-Varianza: -15min (mejor que estimado)
 
 Desglose por Fase:
-✅ Fase 0 - Validación: 2min (est: 2min)
-✅ Fase 1 - BDD: 5min (est: 5min)
-✅ Fase 2 - Planning: 8min (est: 10min)
-✅ Fase 3 - Implementación: 25min (est: 30min)
-✅ Fase 4 - Tests Unitarios: 20min (est: 25min)
+✅ Fase 0 - Validación: 2min
+✅ Fase 1 - BDD: 5min
+✅ Fase 2 - Planning: 8min
+✅ Fase 3 - Implementación: 25min
+✅ Fase 4 - Tests Unitarios: 20min
 ...
 
 Pausas:
@@ -425,84 +423,44 @@ Pausas:
 
 ## Paso 4: Personalización Básica (2 minutos)
 
-Ahora que has visto cómo funciona, puedes personalizar el framework a tus necesidades.
+Ahora que viste cómo funciona, podés ajustar el framework a tu proyecto. Hay tres lugares, cada uno con una sola responsabilidad:
 
-### 4.1. Archivo de Configuración
+### 4.1. Umbrales de calidad: `pyproject.toml`
 
-Abre el archivo de configuración:
+Los umbrales viven en tu proyecto. La Fase 0 los propone según el perfil y los escribe con tu confirmación; para cambiarlos, editá `pyproject.toml`:
+
+```toml
+[tool.pylint.main]
+fail-under = 9.0              # más estricto
+
+[tool.claude-dev-kit.quality-gates]
+cc_max = 8                    # complejidad máxima por función
+
+[tool.coverage.report]
+fail_under = 95               # mayor cobertura
+```
+
+Si usás CodeGuard, las claves están en `[tool.codeguard]`. Detalle: [Referencia de Configuración](Configuration).
+
+### 4.2. Perfil activo: `.claude/config.json`
+
+```json
+{ "profile": "generic-python" }
+```
+
+Es la única clave que leen las fases. Los perfiles están en `.claude/skills/implement-us/customizations/`.
+
+### 4.3. Cambiar de perfil o adaptarlo a tu arquitectura
+
+- **Cambiar de perfil** (ej: de `generic-python` a `fastapi-rest`): volvé a ejecutar el instalador.
 
 ```bash
-# Con VS Code
-code .claude/skills/implement-us/config.json
-
-# Con cualquier editor
-nano .claude/skills/implement-us/config.json
-```
-
-**Verás algo como:**
-```json
-{
-  "profile": "generic-python",
-  "architecture_pattern": "layered",
-  "test_framework": "pytest",
-  "quality_gates": {
-    "pylint_threshold": 8.0,
-    "coverage_threshold": 90,
-    "max_complexity": 10
-  },
-  "phases": {
-    "enable_bdd": true,
-    "enable_integration_tests": true,
-    "enable_quality_gates": true
-  }
-}
-```
-
----
-
-### 4.2. Cambios Comunes
-
-**Cambiar patrón arquitectónico:**
-```json
-"architecture_pattern": "mvc"  // o "mvt", "layered", "hexagonal"
-```
-
-**Cambiar framework de tests:**
-```json
-"test_framework": "pytest-qt"  // o "pytest-asyncio", "unittest"
-```
-
-**Ajustar quality gates:**
-```json
-"quality_gates": {
-  "pylint_threshold": 9.0,      // Más estricto
-  "coverage_threshold": 95,     // Mayor cobertura
-  "max_complexity": 8           // Menor complejidad
-}
-```
-
-**Deshabilitar fases opcionales:**
-```json
-"phases": {
-  "enable_bdd": false,               // Saltar BDD
-  "enable_integration_tests": false  // Saltar tests integración
-}
-```
-
-> **Ver más:** [Guía de Personalización](Customization)
-
----
-
-### 4.3. Cambiar Perfil Completo
-
-Si quieres cambiar de perfil (ej: de generic-python a fastapi-rest):
-
-```bash
-# Re-ejecutar instalador
 python ~/.claude-dev-kit/install/installer.py --profile fastapi-rest --yes
 ```
 
-Esto actualizará `.claude/skills/implement-us/config.json` con la configuración del nuevo perfil.
+- **Ningún perfil encaja con tu arquitectura:** corré `/adapt-project` una vez. Genera un perfil y una guía de diseño propios, y los valida.
+
+> **Ver más:** [Guía de Personalización](Customization)
 
 ---
 
@@ -556,8 +514,8 @@ Error: Python 3.9+ required. Found: 3.8.10
 
 **Solución:**
 1. Verificar versión actual: `python --version`
-2. Actualizar Python a 3.9 o superior
-3. En sistemas con múltiples versiones, usar `python3.9` o `python3.11` explícitamente
+2. Actualizar Python a 3.10 o superior
+3. En sistemas con múltiples versiones, usar `python3.10` o `python3.12` explícitamente
 4. Re-ejecutar instalador
 
 ---

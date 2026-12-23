@@ -9,7 +9,7 @@ Sistema de tracking automático de tiempo basado en dataclasses Python y persist
 ### Core (tracking/)
 
 #### time_tracker.py
-- **Task**: Dataclass para tareas individuales con métricas de varianza
+- **Task**: Dataclass para tareas individuales con tiempo real
 - **Phase**: Dataclass para fases del skill (0-9) con lista de tareas
 - **Pause**: Dataclass para pausas manuales con razón y duración
 - **TimeTracker**: Gestor central con métodos de lifecycle y persistencia
@@ -30,7 +30,7 @@ CLI de tracking invocado por el skill `/implement-us` en cada fase:
 
 Todos los subcomandos salvo `init` aceptan `--us-id` opcional; si se omite, el CLI detecta el tracking activo (`completed_at == null`).
 
-> `track.py` es el CLI legado (v1.3). Ya no lo usa ninguna fase del skill.
+> `track.py`, el CLI legado de la v1.3, se eliminó en la v2.0.0: el CLI vigente es `tracker_cli.py`.
 
 #### reports.py
 - **format_duration()**: Formatea segundos a formato legible
@@ -84,7 +84,6 @@ flowchart TD
 task_id: str
 task_name: str
 task_type: str
-estimated_minutes: float
 started_at: datetime
 completed_at: datetime
 elapsed_seconds: int

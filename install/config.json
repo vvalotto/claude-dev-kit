@@ -1,5 +1,5 @@
 {
-  "version": "1.1",
+  "version": "2.0.0",
   "profiles": {
     "pyqt-mvc": {
       "name": "PyQt + MVC",
@@ -7,12 +7,7 @@
       "architecture_pattern": "mvc",
       "test_framework": "pytest-qt",
       "component_types": ["Panel", "Model", "Controller", "Display"],
-      "patterns": ["Factory", "Coordinator", "Observer"],
-      "variables": {
-        "base_class": "ModeloBase",
-        "test_base_class": "QWidget",
-        "import_test_framework": "from pytestqt.qtbot import QtBot"
-      }
+      "patterns": ["Factory", "Coordinator", "Observer"]
     },
     "fastapi-rest": {
       "name": "FastAPI + REST",
@@ -20,12 +15,7 @@
       "architecture_pattern": "layered",
       "test_framework": "pytest",
       "component_types": ["Router", "Service", "Repository", "Schema"],
-      "patterns": ["Dependency Injection", "Repository Pattern", "Service Layer"],
-      "variables": {
-        "base_class": "BaseModel",
-        "test_base_class": "TestClient",
-        "import_test_framework": "from fastapi.testclient import TestClient"
-      }
+      "patterns": ["Dependency Injection", "Repository Pattern", "Service Layer"]
     },
     "flask-rest": {
       "name": "Flask REST API",
@@ -33,12 +23,7 @@
       "architecture_pattern": "layered",
       "test_framework": "pytest",
       "component_types": ["Blueprint", "Service", "Repository", "Model"],
-      "patterns": ["Layered Architecture", "Repository Pattern", "Service Layer"],
-      "variables": {
-        "base_class": "object",
-        "test_base_class": "unittest.TestCase",
-        "import_test_framework": "import pytest"
-      }
+      "patterns": ["Layered Architecture", "Repository Pattern", "Service Layer"]
     },
     "flask-webapp": {
       "name": "Flask WebApp",
@@ -46,12 +31,7 @@
       "architecture_pattern": "bff",
       "test_framework": "pytest",
       "component_types": ["Blueprint", "Template", "Form", "Static"],
-      "patterns": ["BFF (Backend for Frontend)", "Server-Side Rendering", "MVC"],
-      "variables": {
-        "base_class": "object",
-        "test_base_class": "unittest.TestCase",
-        "import_test_framework": "import pytest"
-      }
+      "patterns": ["BFF (Backend for Frontend)", "Server-Side Rendering", "MVC"]
     },
     "generic-python": {
       "name": "Generic Python",
@@ -59,12 +39,7 @@
       "architecture_pattern": "modular",
       "test_framework": "pytest",
       "component_types": ["Module", "Class", "Function"],
-      "patterns": ["SOLID Principles", "Design Patterns"],
-      "variables": {
-        "base_class": "object",
-        "test_base_class": "unittest.TestCase",
-        "import_test_framework": "import pytest"
-      }
+      "patterns": ["SOLID Principles", "Design Patterns"]
     },
     "hexagonal-ddd-bc": {
       "name": "Hexagonal DDD BC-First",
@@ -72,12 +47,7 @@
       "architecture_pattern": "hexagonal",
       "test_framework": "pytest + httpx",
       "component_types": ["AggregateRoot", "ValueObject", "DomainEvent", "Port", "CommandHandler", "QueryHandler", "Repository", "ApiRouter"],
-      "patterns": ["Hexagonal Architecture", "DDD", "BC-First", "Dependency Rule"],
-      "variables": {
-        "base_class": "object",
-        "test_base_class": "AsyncClient",
-        "import_test_framework": "from httpx import AsyncClient"
-      }
+      "patterns": ["Hexagonal Architecture", "DDD", "BC-First", "Dependency Rule"]
     },
     "clean-architecture-bc": {
       "name": "Clean Architecture BC-First",
@@ -85,12 +55,7 @@
       "architecture_pattern": "clean-architecture",
       "test_framework": "pytest + httpx",
       "component_types": ["Entity", "Port", "UseCase", "Repository", "Gateway", "Controller"],
-      "patterns": ["Clean Architecture", "BC-First", "Dependency Rule"],
-      "variables": {
-        "base_class": "object",
-        "test_base_class": "AsyncClient",
-        "import_test_framework": "from httpx import AsyncClient"
-      }
+      "patterns": ["Clean Architecture", "BC-First", "Dependency Rule"]
     }
   },
   "installation": {
@@ -102,19 +67,28 @@
         "source": "skills",
         "target": "{target_dir}/skills",
         "recursive": true,
+        "exclude": ["README.md", "__pycache__", "*.pyc"],
         "description": "Skills (implement-us, etc.)"
       },
       {
         "source": "templates",
         "target": "{target_dir}/templates",
         "recursive": true,
+        "exclude": ["README.md", "__pycache__", "*.pyc"],
         "description": "Templates (BDD, planning, testing, reporting)"
       },
       {
         "source": "tracking",
         "target": "{target_dir}/tracking",
         "recursive": true,
+        "exclude": ["README.md", "__pycache__", "*.pyc"],
         "description": "Time tracking system"
+      },
+      {
+        "source": "scripts/validate-setup.py",
+        "target": "{target_dir}/scripts/validate-setup.py",
+        "recursive": false,
+        "description": "Validador de entorno y contexto (/implement-us, Fase 0)"
       }
     ],
     "generated_files": [
@@ -145,7 +119,7 @@
     ],
     "required_files": [
       ".claude/config.json",
-      ".claude/skills/implement-us/SKILL.md",
+      ".claude/skills/implement-us/skill.md",
       ".claude/tracking/time_tracker.py",
       ".claude/tracking/commands.py",
       ".claude/tracking/__init__.py"
@@ -184,7 +158,7 @@
     ]
   },
   "messages": {
-    "welcome": "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n🚀 Claude Dev Kit - Installer v1.0\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n",
+    "welcome": "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n🚀 Claude Dev Kit - Installer v2.0\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n",
     "success": "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n✅ Instalación completada exitosamente!\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nPróximos pasos:\n1. Revisar CLAUDE.md generado\n2. Configurar tu proyecto en .claude/config.json\n3. Ejecutar: /implement-us US-001\n",
     "validation_running": "🔍 Ejecutando validación de instalación...\n",
     "already_exists": "⚠️  El directorio .claude/ ya existe.\n\nOpciones:\n- Usar --force para sobrescribir\n- Eliminar .claude/ manualmente\n- Cancelar instalación\n"

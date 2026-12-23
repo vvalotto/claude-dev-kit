@@ -1,28 +1,25 @@
 # Plan de Implementación: {US_ID} - {US_TITLE}
 
-<!-- Template para generar plan de implementación de historias de usuario -->
-<!-- Variables disponibles:
-  - US: {US_ID}, {US_TITLE}, {PRIORITY}, {STORY_POINTS}, {PRODUCT}
-  - Usuario: {USER_ROLE}, {USER_WANT}, {USER_BENEFIT}
-  - Componentes: {COMPONENT_N_NAME}, {COMPONENT_N_TYPE}, {COMPONENT_N_PATH}, {COMPONENT_N_PATTERN}
-  - Dependencias: {BLOCKING_US}, {RELATED_US}, {EXTERNAL_DEPS}
-  - Progreso: {CURRENT_STATE}, {COMPLETED_TASKS}, {TOTAL_TASKS}, {PROGRESS_PERCENTAGE}, {TIME_SPENT}
-  - Notas: {IMPLEMENTATION_NOTES}, {LESSONS_LEARNED}
-  - Revisión: {LAST_UPDATE}, {UPDATED_BY}
-  - Snippets: {SNIPPET:integration_checklist}
--->
+<!-- Template del plan de implementación (ver phases/phase-2-planning.md).
+  Reglas:
+  - Una tarea = un componente, con UN checkbox: `- [ ] T{n} — Nombre (tipo)`.
+  - Los archivos van como subitems SIN checkbox; la Fase 3 marca solo el de la tarea.
+  - Cada tarea declara `Contrato:` (firmas públicas como subitems, con tipos, retorno y excepciones)
+    o `Contrato: ninguno — {motivo}` si no tiene API propia. Los tests de caja negra de la Fase 3 salen de ahí.
+  - Cada tarea declara `Cubre: ACn, ...`; todos los criterios de la HU deben estar cubiertos.
+  - Sin estimaciones de tiempo. Sin tests ni quality gates (Fases 4-7).
+  Variables: {US_ID}, {US_TITLE}, {US_PRIORITY}, {US_POINTS}, {PROFILE}, {ARCHITECTURE_PATTERN},
+  {USER_ROLE}, {USER_WANT}, {USER_BENEFIT}.
+  Eliminá este comentario al generar el plan. -->
 
 ## Información de la Historia
 
 **US:** {US_ID}
 **Título:** {US_TITLE}
-**Prioridad:** {PRIORITY}
-**Puntos:** {STORY_POINTS}
-**Producto:** {PRODUCT}
-**Fecha inicio:** {START_DATE}
-**Estado:** EN PROGRESO
-
----
+**Prioridad:** {US_PRIORITY}
+**Puntos:** {US_POINTS}
+**Perfil:** {PROFILE}
+**Patrón:** {ARCHITECTURE_PATTERN}
 
 ## Resumen
 
@@ -30,80 +27,35 @@
 **Quiero** {USER_WANT}
 **Para** {USER_BENEFIT}
 
----
+## Trazabilidad
 
-## Componentes a Implementar
+| Criterio | Descripción | Tareas |
+|---|---|---|
+| AC1 | {descripción del criterio} | T1, T2 |
+| AC2 | {descripción del criterio} | T2 |
 
-### 1. {COMPONENT_1_NAME} ({COMPONENT_1_TYPE})
+## Tareas
 
-**Ubicación:** `{COMPONENT_1_PATH}`
-**Patrón:** {COMPONENT_1_PATTERN}
+- [ ] T1 — {Nombre del componente} ({tipo})
+  - `{ruta/archivo.py}`: {responsabilidad principal}
+  - Contrato:
+    - `{Clase.metodo(param: tipo) -> retorno}` — {excepciones / precondiciones}
+  - Cubre: AC1
+- [ ] T2 — {Nombre del componente} ({tipo})
+  - `{ruta/archivo.py}`: {responsabilidad principal}
+  - Contrato:
+    - `{Clase.metodo(param: tipo) -> retorno}`
+  - Cubre: AC1, AC2
+- [ ] T3 — Integración
+  - {punto de conexión con un elemento existente}
+  - Contrato: ninguno — {motivo, por ejemplo: solo cableado}
+  - Cubre: AC1
 
-**Tareas:**
-- [ ] Crear archivo base con estructura
-- [ ] Implementar lógica principal
-- [ ] Agregar validaciones
-- [ ] Documentar con docstrings
+## Dependencias e integración
 
----
+| Elemento | ¿Existe? | Acción |
+|---|---|---|
+| {nombre} (`{ruta}`) | sí / no | reutilizar / modificar / crear |
 
-### 2. {COMPONENT_2_NAME} ({COMPONENT_2_TYPE})
-
-**Ubicación:** `{COMPONENT_2_PATH}`
-**Patrón:** {COMPONENT_2_PATTERN}
-
-**Tareas:**
-- [ ] Crear archivo base
-- [ ] Implementar métodos principales
-- [ ] Conectar componentes según arquitectura
-
----
-
-## Dependencias
-
-**Historias bloqueantes:** {BLOCKING_US}
-**Historias relacionadas:** {RELATED_US}
-**Componentes externos:** {EXTERNAL_DEPS}
-
----
-
-## Checklist de Progreso
-
-### Implementación
-- [ ] Componente 1 implementado
-- [ ] Componente 2 implementado
-{SNIPPET:integration_checklist}
-
-### Documentación
-- [ ] Docstrings agregados
-- [ ] Arquitectura actualizada (si aplica)
-- [ ] CHANGELOG actualizado
-- [ ] Reporte final generado
-
----
-
-## Progreso
-
-**Estado:** {CURRENT_STATE}
-**Tareas completadas:** {COMPLETED_TASKS}/{TOTAL_TASKS}
-**Progreso:** {PROGRESS_PERCENTAGE}%
-**Tiempo invertido:** {TIME_SPENT}
-
----
-
-## Notas de Implementación
-
-{IMPLEMENTATION_NOTES}
-
----
-
-## Lecciones Aprendidas
-
-{LESSONS_LEARNED}
-
----
-
-## Revisión
-
-**Última actualización:** {LAST_UPDATE}
-**Actualizado por:** {UPDATED_BY}
+**Historias bloqueantes:** ninguna
+**Librerías nuevas:** ninguna

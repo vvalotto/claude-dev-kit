@@ -1,15 +1,12 @@
 # Diagramas Visuales — implement-us
 
-**Versión:** 2.1.0 (v1.3.0 del framework)
-**Última actualización:** 2026-02-28
-
 Referencia visual del skill `implement-us`. Incluye el flujo de ejecución de las 10 fases y el mapa de artefactos generados.
 
 ---
 
 ## Flujo de Ejecución
 
-Muestra el pipeline completo: fases en orden estricto, puntos de aprobación (🛑), bifurcación skip-BDD y loop de recuperación en quality gates.
+Muestra el pipeline completo: fases en orden estricto, aprobación al final de cada fase (salvo la 0), bifurcación por BDD y vuelta a la fase de origen cuando algo falla.
 
 ```mermaid
 flowchart TD
@@ -21,7 +18,7 @@ flowchart TD
 
     P0 --> BDD{"¿Aplica BDD?"}
     BDD -- Sí --> P1
-    BDD -- "--skip-bdd" --> P2
+    BDD -- "No (bdd: false)" --> P2
 
     subgraph BDD_GEN ["📋 BDD"]
         P1["Fase 1 · Escenarios BDD"]
@@ -31,7 +28,7 @@ flowchart TD
 
     subgraph PLAN ["📐 Planning"]
         P2["Fase 2 · Plan de Implementación"]
-        STOP1(["🛑 Aprobar plan"])
+        STOP1(["🛑 aprobar"])
         P2 --> STOP1
     end
 
@@ -52,12 +49,12 @@ flowchart TD
     end
 
     P7 --> QG{"¿Gates OK?"}
-    QG -- No --> P3
+    QG -- "No: se vuelve a la fase de origen" --> P3
     QG -- Sí --> P8
 
     subgraph DELIVERY ["📦 Entrega"]
         P8["Fase 8 · Documentación"]
-        STOP2(["🛑 Reporte en disco"])
+        STOP2(["🛑 aprobar"])
         P9["Fase 9 · Reporte Final"]
         P8 --> STOP2 --> P9
     end
@@ -70,7 +67,7 @@ flowchart TD
     style END fill:#27ae60,color:#fff
 ```
 
-> Los nodos 🛑 son bloques sincrónicos: el agente no avanza hasta que el usuario da aprobación explícita (Fase 2) o hasta que el reporte existe en disco (Fase 9).
+> Cada fase termina con una aprobación del usuario (`aprobar`, `ajustar` o `rechazar`); los nodos 🛑 muestran dos como ejemplo. La Fase 0 no tiene aprobación y la Fase 3 aprueba por componente. Sin BDD se omiten las fases 1 y 6. La decisión de BDD queda en `bdd` y `phases` del contexto.
 
 ---
 
@@ -99,7 +96,7 @@ flowchart LR
         A0["docs/plans/{US}-context.md"]
         A1["tests/features/{US}-{nombre}.feature"]
         A2["docs/plans/{US}-plan.md"]
-        A3["src/*.py"]
+        A3["código según el perfil"]
         A4["tests/unit/test_*.py"]
         A5["tests/integration/test_*.py"]
         A6["tests/step_defs/test_*_steps.py"]
@@ -131,7 +128,7 @@ flowchart LR
     style A9 fill:#dfe6e9
 ```
 
-> La ruta canónica completa de cada artefacto está definida en [`skills/implement-us/artifacts.md`](../../../../skills/implement-us/artifacts.md).
+> La ruta canónica completa de cada artefacto está definida en [`skills/implement-us/artifacts.md`](../../../skills/implement-us/artifacts.md).
 
 ---
 

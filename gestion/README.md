@@ -7,31 +7,31 @@ Este directorio contiene la gestión y seguimiento del proyecto organizado por f
 ```
 gestion/
 ├── README.md                           # Este archivo
-├── fase-1-setup-inicial/              # Fase 1: Setup Inicial
+├── archivo/fase-1-setup-inicial/              # Fase 1: Setup Inicial
 │   ├── sprint-1.md                    # Sprint 1: Setup + Instalación
 │   └── tickets/                       # Tickets individuales de la fase
-├── fase-2-sistema-instalacion/        # Fase 2: Sistema de Instalación
+├── archivo/fase-2-sistema-instalacion/        # Fase 2: Sistema de Instalación
 │   ├── sprint-1.md                    # Sprint 1: Setup + Instalación
 │   └── tickets/
-├── fase-3-generalizacion-skills/      # Fase 3: Generalización de Skills
+├── archivo/fase-3-generalizacion-skills/      # Fase 3: Generalización de Skills
 │   ├── sprint-2.md                    # Sprint 2: Skills + Templates
 │   └── tickets/
-├── fase-4-templates/                  # Fase 4: Templates
+├── archivo/fase-4-templates/                  # Fase 4: Templates
 │   ├── sprint-2.md                    # Sprint 2: Skills + Templates
 │   └── tickets/
-├── fase-5-sistema-tracking/           # Fase 5: Sistema de Tracking
+├── archivo/fase-5-sistema-tracking/           # Fase 5: Sistema de Tracking
 │   ├── sprint-2.md                    # Sprint 2: Skills + Templates
 │   └── tickets/
-├── fase-6-documentacion/              # Fase 6: Documentación
+├── archivo/fase-6-documentacion/              # Fase 6: Documentación
 │   ├── sprint-3.md                    # Sprint 3: Documentación + Ejemplos
 │   └── tickets/
-├── fase-7-ejemplos/                   # Fase 7: Ejemplos
+├── archivo/fase-7-ejemplos/                   # Fase 7: Ejemplos
 │   ├── sprint-3.md                    # Sprint 3: Documentación + Ejemplos
 │   └── tickets/
-├── fase-8-testing-validacion/         # Fase 8: Testing y Validación
+├── archivo/fase-8-testing/                   # Fase 8: Testing y Validación
 │   ├── sprint-4.md                    # Sprint 4: Testing + Release
 │   └── tickets/
-└── fase-9-release/                    # Fase 9: Release v1.0
+└── archivo/fase-9-release/                    # Fase 9: Release v1.0
     ├── sprint-4.md                    # Sprint 4: Testing + Release
     └── tickets/
 ```
@@ -144,7 +144,7 @@ grep -r "Estado: IN_PROGRESS" gestion/*/tickets/
 ### Sprint 1: Setup + Instalación (Semana 1)
 - **Estado:** En Progreso
 - **Fases:** 1, 2
-- **Tickets:** Ver `fase-1-setup-inicial/sprint-1.md` y `fase-2-sistema-instalacion/sprint-1.md`
+- **Tickets:** Ver `archivo/fase-1-setup-inicial/` y `archivo/fase-2-sistema-instalacion/`
 
 ### Sprint 2: Skills + Templates (Semana 2)
 - **Estado:** Pendiente
@@ -161,3 +161,5 @@ grep -r "Estado: IN_PROGRESS" gestion/*/tickets/
 ---
 
 **Última Actualización:** 2026-02-07
+
+> **Archivo:** las carpetas de fase están en `archivo/`: son el historial de la v1.x, terminada. El plan vigente de trabajo es la rama `refactor/implement-us-auditoria` y `docs/mejoras/`.

@@ -1,6 +1,6 @@
 # Fase 1: Generación de Escenarios BDD
 
-**Objetivo:** Analizar la Historia de Usuario y generar escenarios BDD en formato Gherkin.
+**Objetivo:** Traducir los criterios de aceptación de la Historia de Usuario en escenarios Gherkin ejecutables con pytest-bdd, y obtener la aprobación del usuario.
 
 > **📌 Instrucción de ejecución:** Seguir este archivo de arriba a abajo, en el orden en que aparecen los pasos. No saltar ni reordenar.
 
@@ -8,13 +8,18 @@
 
 ## Paso 1 🔴 — Verificar precondiciones
 
-Confirmá que existe el artefacto generado en Fase 0:
+Validá el contexto generado en Fase 0:
 
 ```bash
-ls docs/plans/{US_ID}-context.md
+python .claude/scripts/validate-setup.py --context {US_ID}
 ```
 
-Si no existe, **no avances** — completá Fase 0 primero.
+Si falla, **no avances**: informá qué falta y completá Fase 0 primero.
+
+Leé `bdd` de `docs/plans/{US_ID}-context.md`:
+
+- `bdd: false` → esta fase **no aplica**. No ejecutes ningún otro paso y devolvé el control al orquestador (`skill.md`).
+- `bdd: true` → seguí con el Paso 2.
 
 ---
 
@@ -28,139 +33,120 @@ python .claude/tracking/tracker_cli.py start-phase 1 "Generación de Escenarios 
 
 ---
 
-## Paso 3 — Leer criterios de aceptación
+## Paso 3 — Leer criterios y configuración BDD
 
-Leé los criterios de aceptación directamente del archivo de la HU. La fuente está en el campo `fuente_hu` de `docs/plans/{US_ID}-context.md`.
-
-> **📖 Template de referencia:** Leé el template específico del perfil activo antes de generar los escenarios:
-> - PyQt: `.claude/templates/bdd/pyqt-scenario.feature`
-> - FastAPI: `.claude/templates/bdd/api-scenario.feature`
-> - Flask REST / Flask Webapp / Generic: `.claude/templates/bdd/scenario.feature`
-> - Hexagonal DDD BC / Clean Architecture BC: `.claude/templates/bdd/scenario.feature`. Además leé `bdd_config` del perfil (`customizations/{PROFILE}.json`): respetá `language_note` (no usar `# language: es`; pytest-bdd requiere keywords en inglés) y `tag_prefix` (`@US-`)
->
-> Usá el template como **referencia estructural** — respetá el formato de cabecera (Feature, tags, idioma), pero completá el contenido con los escenarios específicos de la HU. No copies el template literal; adaptalo.
+1. Leé el archivo indicado en `us_file` de `docs/plans/{US_ID}-context.md`. Numerá los criterios de aceptación en el orden en que aparecen: `AC1`, `AC2`, … `ACn`.
+2. Leé `bdd_config` del perfil activo (`.claude/skills/implement-us/customizations/{profile}.json`). Toda clave que el perfil no defina (por ejemplo `feature_template`) se toma del `bdd_config` de `.claude/skills/implement-us/config.json`.
+3. Leé el template indicado en `bdd_config.feature_template` (ruta relativa a `.claude/`). Usalo como **referencia estructural**: no lo copies literal, completalo con los escenarios de la HU.
 
 ---
 
 ## Paso 4 — Generar escenarios Gherkin
 
-Por cada criterio de aceptación:
+**Idioma.** Keywords en inglés (`Feature`, `Scenario`, `Given`, `When`, `Then`, `And`) y texto en español. No uses `# language:` ni keywords en español (`Dado`, `Cuando`, `Entonces`): con pytest-bdd, un archivo con cabecera en inglés y keywords en español pasa en verde **sin ejecutar ningún paso**.
 
-1. Generar **1 escenario de flujo exitoso** (obligatorio)
-2. Si el criterio menciona condiciones de error o estados alternativos, agregar escenarios adicionales para cada uno
+**Cobertura.** Por cada criterio `ACn`:
 
-> El usuario valida si el set cubre los comportamientos relevantes en el Paso 6.
+1. Al menos **1 escenario** que verifique exactamente lo que el criterio afirma.
+2. Si el criterio menciona un error, un límite o un estado alternativo, **1 escenario más** por cada uno.
 
-**Estructura de cada escenario:**
+**Criterios solo-JavaScript.** Si un criterio solo se puede verificar en el navegador (comportamiento de JavaScript sin servidor), pytest no puede ejecutarlo: **no escribas un escenario**. Registralo en la sección `## Verificación manual` de `docs/plans/{US_ID}-test-design.md` (creá el archivo si no existe) con una fila `ACn | motivo | cómo verificarlo a mano`, y avisale al usuario. La Fase 6 le pide que lo confirme. En el Paso 6, pasalo con `--manual` (por ejemplo `--manual 3,5`).
 
-- **Given** — Estado inicial del sistema (contexto/precondición)
-- **When** — Acción del usuario o evento del sistema (trigger)
-- **Then** — Resultado observable y verificable
+**Nombre.** `Scenario: AC1 — {comportamiento}`. Sin tags (`@US-…`): pytest-bdd los convierte en marks y falla con `--strict-markers`.
+
+**Vocabulario.** Si `bdd_config.step_patterns` existe, usá esas frases. Ante pasos repetidos entre escenarios, reutilizá exactamente la misma redacción.
+
+**Estructura:**
+
+- **Given**: estado inicial del sistema.
+- **When**: acción del usuario o evento.
+- **Then**: resultado observable y verificable.
 
 **Buenas prácticas:**
 
-✅ Escenarios independientes — cada uno debe poder ejecutarse solo
-✅ Lenguaje del negocio — usar términos del dominio, no detalles técnicos
-✅ Un escenario = un comportamiento específico
+✅ Escenarios independientes: cada uno se ejecuta solo.
+✅ Un escenario = un comportamiento.
+✅ Términos del dominio.
+✅ Si el criterio está a nivel de contrato público (código HTTP, widget visible), ese nivel es válido.
 
-❌ Evitar detalles de implementación, múltiples comportamientos por escenario, dependencias entre escenarios
+❌ Detalles internos (clases, tablas, métodos), varios comportamientos por escenario, dependencias entre escenarios.
 
 ---
 
-## Paso 5 — Guardar archivo feature
+## Paso 5 — Guardar el archivo feature
 
-Guardá los escenarios en la ruta canónica definida en `artifacts.md`:
+Ruta: `tests/features/{US_ID}-{slug}.feature`.
 
-```
-tests/features/{US_ID}-{nombre}.feature
-```
+**Slug:** título de la HU en minúsculas, sin tildes (`ó`→`o`, `ñ`→`n`), con todo carácter que no sea letra o número reemplazado por un guion, sin guiones repetidos ni en los extremos.
+Ejemplos: "Alta de producto (v2)" → `alta-de-producto-v2`; "Gestión de envíos" → `gestion-de-envios`.
 
-> **Convención de `{nombre}`:** slug del título de la HU en minúsculas con guiones y sin caracteres especiales.
-> Ejemplo: título "Alta de producto" → `{nombre}` = `alta-de-producto`
-> Archivo resultante: `US-001-alta-de-producto.feature`
-
-Verificá que existe:
+Antes de escribir, buscá un archivo previo:
 
 ```bash
-ls tests/features/{US_ID}-*.feature
+ls tests/features/{US_ID}-*.feature 2>/dev/null
 ```
+
+- **No existe:** escribilo.
+- **Existe:** preguntá al usuario **[reutilizar]** (conservalo, saltá al Paso 6) o **[rehacer]** (se sobrescribe). No asumas ninguna.
+- **Hay más de uno:** frená e informá al usuario.
 
 ---
 
-## Paso 6 🔴 — Obtener aprobación del usuario
+## Paso 6 🔴 — Validar el archivo
 
-Presentá los escenarios generados al usuario y esperá respuesta explícita:
+```bash
+python .claude/scripts/validate-setup.py --feature {US_ID} --criteria {M}            # agregá --manual {N,…} solo si hay criterios de verificación manual
+```
 
-> Los escenarios BDD han sido generados en `tests/features/{US_ID}-{nombre}.feature`.
-> Revisalos y respondé:
-> - **[aprobado]** para avanzar a Fase 2
-> - **[revisar]** para ajustar escenarios
-> - **[rechazar]** para reescribir desde cero
->
-> Solo **[aprobado]** avanza a la siguiente fase.
+`{M}` es la cantidad de criterios `AC` numerados en el Paso 3. El script comprueba que:
+
+- existe exactamente un `tests/features/{US_ID}-*.feature`;
+- no hay `# language:` ni keywords en español;
+- cada escenario tiene `When` y `Then`, y `Given` (propio o del `Background`);
+- cada criterio `AC1…AC{M}` (salvo los de `--manual`) tiene al menos un escenario `AC{n} — …` y no hay escenarios para criterios inexistentes;
+- no hay tags `@US-…`.
+
+Si falla, corregí el archivo y volvé a ejecutarlo. No avances al Paso 7 hasta que pase.
 
 ---
 
-## 📖 Ejemplos de Output por Stack
+## Paso 7 🔴 — Obtener aprobación del usuario
 
-### Ejemplo 1: Aplicación UI (PyQt, Desktop)
+Presentá:
 
-```gherkin
-Feature: Mostrar información de estado en tiempo real (US-001)
+- la ruta del archivo;
+- una tabla `ACn → escenario(s)` (deja a la vista si algún criterio quedó sin cubrir);
+- el resultado del Paso 6.
 
-  Scenario: El panel muestra datos cuando hay conexión
-    Given la aplicación está iniciada
-    And hay conexión con el servicio de datos
-    When se recibe información actualizada
-    Then el panel muestra los datos recibidos
-    And el indicador de estado muestra "Conectado"
-```
+Pedí una de estas tres respuestas (vocabulario común, ver `conventions.md`):
 
-### Ejemplo 2: API REST (FastAPI, Backend)
+- **[aprobar]** — se avanza.
+- **[ajustar {indicación}]** — modificá el archivo, repetí el Paso 6 y volvé a presentar.
+- **[rechazar]** — descartá el archivo y volvé al Paso 3.
 
-```gherkin
-Feature: Endpoint de consulta de usuarios (US-002)
-
-  Scenario: GET /users retorna lista de usuarios activos
-    Given existen 3 usuarios activos en la base de datos
-    And existe 1 usuario inactivo
-    When se hace GET a /users?status=active
-    Then la respuesta tiene status code 200
-    And la respuesta contiene 3 usuarios
-    And todos los usuarios tienen status "active"
-```
-
-### Ejemplo 3: Módulo Genérico (Generic Python)
-
-```gherkin
-Feature: Procesamiento de datos de entrada (US-004)
-
-  Scenario: Procesador valida y transforma datos correctos
-    Given un procesador inicializado
-    When se envían datos en formato válido
-    Then los datos son validados exitosamente
-    And la salida tiene el formato esperado
-```
+Cualquier otra respuesta no se interpreta: preguntá cuál de las tres opciones corresponde. Solo **[aprobar]** avanza.
 
 ---
 
 ## ✅ Checklist de Salida
 
-Antes de avanzar a Fase 2, confirmá que:
-- [ ] `tests/features/{US_ID}-*.feature` existe en disco: `ls tests/features/{US_ID}-*.feature`
-- [ ] Los escenarios fueron presentados al usuario
-- [ ] El usuario respondió **[aprobado]**
-- [ ] Tracking de Fase 1 cerrado
+- [ ] `tests/features/{US_ID}-{slug}.feature` existe en disco.
+- [ ] `validate-setup.py --feature {US_ID}` pasó sin errores.
+- [ ] Todos los criterios `AC1…ACn` tienen al menos un escenario.
+- [ ] El usuario respondió **[aprobar]**.
+
+Si algún ítem queda sin marcar, no cierres la fase.
 
 ---
 
-## Paso 7 🔴 — Cerrar tracking
+## Paso 8 🔴 — Cerrar tracking
 
 ```bash
 python .claude/tracking/tracker_cli.py end-phase 1
 ```
 
+Informá en una línea: `✅ Fase 1 completa: {N} escenarios para {M} criterios`. Devolvé el control al orquestador (`skill.md`), que decide la próxima fase.
+
 ---
 
 **Fase anterior:** [Fase 0: Validación de Contexto](./phase-0-validation.md)
-**Siguiente fase:** [Fase 2: Generación del Plan de Implementación](./phase-2-planning.md)

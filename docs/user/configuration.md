@@ -1,380 +1,91 @@
 # Referencia de Configuración
 
-**Última Actualización:** 2026-02-17
-**Audiencia:** Usuario Avanzado / Desarrollador
-**Nivel:** Avanzado
+**Última Actualización:** 2026-12-23
+**Audiencia:** Usuario avanzado / desarrollador
+
+Qué se configura, dónde y quién lo lee. Hay cuatro lugares; en ninguno hay interruptores para activar o desactivar fases.
+
+| Dónde | Qué define | Lo escribe |
+|-------|------------|------------|
+| `.claude/config.json` | Perfil activo (`profile`) | El instalador o `/adapt-project` |
+| `pyproject.toml` del proyecto | **Umbrales de calidad** y herramientas | La Fase 0, con tu confirmación |
+| `.claude/skills/implement-us/customizations/{perfil}.json` | Estructura de componentes, tests y valores sugeridos | El kit, o `/adapt-project` para un perfil custom |
+| `docs/plans/{US_ID}-context.md` | Decisiones de una US (BDD, fases, arquitectura) | La Fase 0 |
 
 ---
 
-## Introducción
-
-Referencia completa de todas las opciones de configuración disponibles en Claude Dev Kit.
-
-**Archivos de configuración:**
-- `.claude/config.json` - Configuración principal
-- `.claude/skills/implement-us/config.json` - Config del skill
-- Perfiles en `.claude/skills/implement-us/customizations/`
-
----
-
-## Estructura de .claude/config.json
+## `.claude/config.json`
 
 ```json
 {
-  "version": "1.0.0",
-  "project": {
-    "name": "mi-proyecto",
-    "type": "python",
-    "root": "/Users/usuario/proyecto"
-  },
-  "profile": "generic-python",
-  "tracking": {
-    "enabled": true,
-    "data_dir": ".claude/tracking"
-  },
-  "skills": {
-    "implement-us": {
-      "enabled": true,
-      "config_path": ".claude/skills/implement-us/config.json"
-    }
-  }
-}
-```
-
----
-
-## Opciones del Skill implement-us
-
-### Archivo: .claude/skills/implement-us/config.json
-
-```json
-{
-  "profile": "generic-python",
-  "architecture_pattern": "layered",
-  "test_framework": "pytest",
-
-  "phases": {
-    "enable_bdd": true,
-    "enable_planning": true,
-    "enable_implementation": true,
-    "enable_unit_tests": true,
-    "enable_integration_tests": true,
-    "enable_bdd_validation": true,
-    "enable_quality_gates": true,
-    "enable_documentation": true,
-    "enable_reporting": true
-  },
-
-  "quality_gates": {
-    "pylint_threshold": 8.0,
-    "coverage_threshold": 90,
-    "max_complexity": 10,
-    "min_maintainability": 20
-  },
-
-  "tracking": {
-    "auto_start": true,
-    "track_pauses": true,
-    "save_interval": 60
-  },
-
-  "paths": {
-    "source": "src/",
-    "tests": "tests/",
-    "docs": "docs/",
-    "features": "tests/features/"
-  }
-}
-```
-
----
-
-## Referencia de Opciones
-
-### profile
-
-**Tipo:** String
-**Default:** "generic-python"
-**Valores:** pyqt-mvc, fastapi-rest, flask-rest, flask-webapp, generic-python, hexagonal-ddd-bc, clean-architecture-bc
-
-```json
-"profile": "fastapi-rest"
-```
-
----
-
-### architecture_pattern
-
-**Tipo:** String
-**Default:** "layered"
-**Valores:** mvc, mvt, layered, hexagonal, clean
-
-```json
-"architecture_pattern": "mvc"
-```
-
----
-
-### test_framework
-
-**Tipo:** String
-**Default:** "pytest"
-**Valores:** pytest, pytest-qt, pytest-asyncio, pytest-flask, pytest-django, unittest
-
-```json
-"test_framework": "pytest-asyncio"
-```
-
----
-
-### phases.enable_bdd
-
-**Tipo:** Boolean
-**Default:** true
-**Descripción:** Habilita generación de escenarios BDD (Gherkin)
-
-```json
-"phases": {
-  "enable_bdd": false  // Deshabilitar BDD
-}
-```
-
----
-
-### phases.enable_integration_tests
-
-**Tipo:** Boolean
-**Default:** true
-**Descripción:** Habilita generación de tests de integración
-
-```json
-"phases": {
-  "enable_integration_tests": true
-}
-```
-
----
-
-### phases.enable_quality_gates
-
-**Tipo:** Boolean
-**Default:** true
-**Descripción:** Habilita validación de calidad (Pylint, coverage, etc.)
-
-```json
-"phases": {
-  "enable_quality_gates": true
-}
-```
-
----
-
-### quality_gates.pylint_threshold
-
-**Tipo:** Float
-**Default:** 8.0
-**Rango:** 0.0 - 10.0
-**Descripción:** Puntaje mínimo de Pylint requerido
-
-```json
-"quality_gates": {
-  "pylint_threshold": 9.0  // Más estricto
-}
-```
-
----
-
-### quality_gates.coverage_threshold
-
-**Tipo:** Integer
-**Default:** 90
-**Rango:** 0 - 100
-**Descripción:** Porcentaje mínimo de cobertura de código
-
-```json
-"quality_gates": {
-  "coverage_threshold": 95  // 95% mínimo
-}
-```
-
----
-
-### quality_gates.max_complexity
-
-**Tipo:** Integer
-**Default:** 10
-**Descripción:** Complejidad ciclomática máxima por función
-
-```json
-"quality_gates": {
-  "max_complexity": 8  // Máximo 8
-}
-```
-
----
-
-### quality_gates.min_maintainability
-
-**Tipo:** Integer
-**Default:** 20
-**Descripción:** Índice de mantenibilidad mínimo
-
-```json
-"quality_gates": {
-  "min_maintainability": 25
-}
-```
-
----
-
-### tracking.auto_start
-
-**Tipo:** Boolean
-**Default:** true
-**Descripción:** Inicia tracking automáticamente al comenzar fase
-
-```json
-"tracking": {
-  "auto_start": true
-}
-```
-
----
-
-### tracking.track_pauses
-
-**Tipo:** Boolean
-**Default:** true
-**Descripción:** Registra pausas manuales con razón
-
-```json
-"tracking": {
-  "track_pauses": true
-}
-```
-
----
-
-### paths.source
-
-**Tipo:** String
-**Default:** "src/"
-**Descripción:** Directorio de código fuente
-
-```json
-"paths": {
-  "source": "app/"  // Usar app/ en lugar de src/
-}
-```
-
----
-
-### paths.tests
-
-**Tipo:** String
-**Default:** "tests/"
-**Descripción:** Directorio de tests
-
-```json
-"paths": {
-  "tests": "test/"
-}
-```
-
----
-
-## Perfiles Completos
-
-### PyQt-MVC
-
-```json
-{
-  "profile": "pyqt-mvc",
-  "architecture_pattern": "mvc",
-  "test_framework": "pytest-qt",
-  "component_types": ["Model", "View", "Controller", "Coordinator"],
-  "quality_gates": {
-    "pylint_threshold": 8.5,
-    "coverage_threshold": 95
-  }
-}
-```
-
-### FastAPI-REST
-
-```json
-{
+  "version": "<versión del kit instalado>",
   "profile": "fastapi-rest",
+  "profile_name": "FastAPI REST",
   "architecture_pattern": "layered",
-  "test_framework": "pytest-asyncio",
-  "component_types": ["Router", "Service", "Repository"],
-  "quality_gates": {
-    "pylint_threshold": 9.0,
-    "coverage_threshold": 95
-  }
+  "test_framework": "pytest"
 }
 ```
 
+La única clave que leen las fases es **`profile`**: el nombre del archivo de `customizations/` sin `.json`. Si falta, la Fase 0 pregunta cuál usar y lo registra. Para cambiar de perfil, editá esa clave (el archivo debe existir; se verifica con `python .claude/scripts/validate-setup.py --profile {nombre}`).
+
 ---
 
-## Variables de Entorno
+## Umbrales de calidad (`pyproject.toml`)
 
-```bash
-# Deshabilitar tracking temporalmente
-export CLAUDE_DEVKIT_TRACKING=false
+Los umbrales **viven en el proyecto**, no en el kit. Los perfiles solo los *sugieren*: la Fase 0 los propone y los escribe con tu confirmación. La Fase 7 los lee de acá:
 
-# Nivel de logging
-export CLAUDE_DEVKIT_LOG_LEVEL=DEBUG
+| Umbral | Con CodeGuard | Con `pylint` y `radon` |
+|--------|---------------|------------------------|
+| Nota mínima de pylint | `[tool.codeguard]` → `min_pylint_score` | `[tool.pylint.main]` → `fail-under` |
+| Complejidad ciclomática máxima por función | `[tool.codeguard]` → `max_cyclomatic_complexity` | `[tool.claude-dev-kit.quality-gates]` → `cc_max` |
+| Índice de mantenibilidad mínimo (opcional) | no se usa | `[tool.claude-dev-kit.quality-gates]` → `mi_min` |
+| Cobertura mínima | `[tool.coverage.report]` → `fail_under` | `[tool.coverage.report]` → `fail_under` |
 
-# Path custom de config
-export CLAUDE_DEVKIT_CONFIG=/custom/path/config.json
+```toml
+[tool.pylint.main]
+fail-under = 8.0
+
+[tool.claude-dev-kit.quality-gates]
+cc_max = 10
+mi_min = 20
+
+[tool.coverage.report]
+fail_under = 90
 ```
 
----
-
-## Ejemplos de Configuración
-
-### Proyecto Pequeño
-
-```json
-{
-  "quality_gates": {
-    "pylint_threshold": 7.5,
-    "coverage_threshold": 85
-  },
-  "phases": {
-    "enable_integration_tests": false
-  }
-}
-```
-
-### Proyecto Enterprise
-
-```json
-{
-  "quality_gates": {
-    "pylint_threshold": 9.5,
-    "coverage_threshold": 98,
-    "max_complexity": 6
-  },
-  "phases": {
-    "enable_bdd": true,
-    "enable_integration_tests": true,
-    "enable_quality_gates": true
-  }
-}
-```
+Un umbral no se relaja para que una fase pase. Si una métrica no aplica a un componente, lo decidís vos con `[aceptar excepción {métrica}: {motivo}]`; queda registrado en el informe de calidad y en el reporte final.
 
 ---
 
-## Recursos Adicionales
+## Perfil (`customizations/{perfil}.json`)
 
-- [Personalización](Customization) - Crear perfiles custom
-- [Tracking](UserTrackingUserGuide) - Sistema de tracking
-- [Templates](DeveloperArchitectureTemplateSystem) - Sistema de templates
+| Clave | Para qué |
+|-------|----------|
+| `profile_metadata` | Nombre (igual al archivo), descripción, perfil base |
+| `variables` | Patrón de arquitectura, tipos de componente, rutas base |
+| `component_structure` | Rutas y archivos de cada tipo de componente |
+| `test_framework_config` | Runner, plugins, fixtures, estructura de tests y marcadores de pytest |
+| `quality_gates` | Valores **sugeridos** (`pylint.min_score`, `cyclomatic_complexity.max_per_function`, `maintainability_index.min_score`, `coverage.min_percent`) |
+| `design_guide` | Guía de diseño (`guides/{perfil}.md`): clases base, reglas de dependencias, anti-patrones |
+| `bdd_config` | Runner y templates de BDD |
+| `snippets` | Bloques por stack para los templates (ver [templates](../../templates/README.md)) |
+
+Los perfiles bundleados son referencia: no se editan. Para adaptarlos a tu proyecto, `/adapt-project` genera `{slug}-custom.json` y su guía. Ver [Guía de Personalización](customization.md).
 
 ---
 
-**Anterior:** [Personalización](Customization)
-**Siguiente:** [Skill implement-us](SkillImplementUs)
-**Índice:** [Volver al índice](Index)
+## Contexto de la US
+
+`docs/plans/{US_ID}-context.md` guarda lo decidido en la Fase 0, en un encabezado YAML: `profile`, `architecture_pattern`, `architecture_doc`, `bdd` y `phases` (lista final de fases a ejecutar), y `codeguard`. Se valida con `validate-setup.py --context {US_ID}`.
+
+---
+
+## Otras fuentes
+
+| Qué | Dónde |
+|-----|-------|
+| Documento de arquitectura del proyecto | Lo detecta la Fase 0; manda sobre el perfil |
+| Contexto del proyecto | `docs/plans/PROJECT-CONTEXT.md` (lo genera `/adapt-project`); manda sobre el perfil |
+| Tracking | `.claude/tracking/{US_ID}-tracking.json` (solo tiempos reales; no hay estimaciones) |
+
+El tracking no tiene opciones de configuración: arranca en la Fase 0 y se controla con `/track-pause`, `/track-resume`, `/track-status`, `/track-report` y `/track-history`.

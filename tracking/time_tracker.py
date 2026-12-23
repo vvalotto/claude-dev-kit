@@ -19,7 +19,6 @@ class Task:
         task_id: Identificador único de la tarea (ej: "task_001")
         task_name: Nombre descriptivo (ej: "Implementar DisplayModelo")
         task_type: Tipo de tarea (modelo, vista, controlador, test)
-        estimated_minutes: Estimación en minutos del plan
         started_at: Timestamp de inicio
         completed_at: Timestamp de finalización
         elapsed_seconds: Duración total en segundos
@@ -29,7 +28,6 @@ class Task:
     task_id: str
     task_name: str
     task_type: str
-    estimated_minutes: float
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     elapsed_seconds: int = 0
@@ -40,18 +38,6 @@ class Task:
     def actual_minutes(self) -> float:
         """Retorna duración en minutos."""
         return self.elapsed_seconds / 60.0
-
-    @property
-    def variance_minutes(self) -> float:
-        """Retorna varianza en minutos (real - estimado)."""
-        return self.actual_minutes - self.estimated_minutes
-
-    @property
-    def variance_percent(self) -> float:
-        """Retorna varianza porcentual."""
-        if self.estimated_minutes == 0:
-            return 0.0
-        return (self.variance_minutes / self.estimated_minutes) * 100
 
 
 @dataclass
@@ -190,6 +176,17 @@ class TimeTracker:
             phase_number: Número de la fase (0-9)
             phase_name: Nombre descriptivo de la fase
         """
+        abierta = next(
+            (p for p in reversed(self.phases)
+             if p.phase_number == phase_number and p.status == "in_progress"),
+            None
+        )
+        if abierta:
+            # La fase quedó abierta (sesión interrumpida): se continúa, no se duplica
+            self.current_phase = abierta
+            self._save()
+            return
+
         phase = Phase(
             phase_number=phase_number,
             phase_name=phase_name,
@@ -226,8 +223,7 @@ class TimeTracker:
         self,
         task_id: str,
         task_name: str,
-        task_type: str,
-        estimated_minutes: float
+        task_type: str
     ) -> None:
         """Inicia una nueva tarea dentro de la fase actual.
 
@@ -235,7 +231,6 @@ class TimeTracker:
             task_id: Identificador único de la tarea
             task_name: Nombre descriptivo
             task_type: Tipo (modelo, vista, controlador, test)
-            estimated_minutes: Estimación del plan
 
         Raises:
             ValueError: Si no hay fase activa
@@ -247,7 +242,6 @@ class TimeTracker:
             task_id=task_id,
             task_name=task_name,
             task_type=task_type,
-            estimated_minutes=estimated_minutes,
             started_at=datetime.now(timezone.utc),
             status="in_progress"
         )
@@ -374,10 +368,10 @@ class TimeTracker:
             phase_number: Número de la fase (0-9)
 
         Returns:
-            La fase correspondiente o None si no existe
+            La entrada más reciente de esa fase o None si no existe
         """
         return next(
-            (p for p in self.phases if p.phase_number == phase_number),
+            (p for p in reversed(self.phases) if p.phase_number == phase_number),
             None
         )
 
@@ -465,7 +459,6 @@ class TimeTracker:
                     task_id=task_data["task_id"],
                     task_name=task_data["task_name"],
                     task_type=task_data["task_type"],
-                    estimated_minutes=task_data["estimated_minutes"],
                     started_at=_parse_dt(task_data.get("started_at")),
                     completed_at=_parse_dt(task_data.get("completed_at")),
                     elapsed_seconds=task_data.get("elapsed_seconds", 0),
@@ -515,12 +508,10 @@ class TimeTracker:
                 "task_id": task.task_id,
                 "task_name": task.task_name,
                 "task_type": task.task_type,
-                "estimated_minutes": task.estimated_minutes,
                 "started_at": serialize_datetime(task.started_at),
                 "completed_at": serialize_datetime(task.completed_at),
                 "elapsed_seconds": task.elapsed_seconds,
                 "actual_minutes": round(task.actual_minutes, 2),
-                "variance_minutes": round(task.variance_minutes, 2),
                 "file_created": task.file_created,
                 "status": task.status
             }
@@ -573,10 +564,6 @@ class TimeTracker:
         )
         total_tasks = sum(len(p.tasks) for p in self.phases)
 
-        estimated_total = sum(
-            sum(t.estimated_minutes for t in p.tasks)
-            for p in self.phases
-        )
         actual_total = sum(
             sum(t.actual_minutes for t in p.tasks if t.status == "completed")
             for p in self.phases
@@ -604,13 +591,6 @@ class TimeTracker:
                 "total_tasks": total_tasks,
                 "completed_tasks": completed_tasks,
                 "total_phases": len(self.phases),
-                "estimated_total_minutes": round(estimated_total, 2),
-                "actual_total_minutes": round(actual_total, 2),
-                "variance_minutes": round(actual_total - estimated_total, 2),
-                "variance_percent": round(
-                    ((actual_total - estimated_total) / estimated_total * 100)
-                    if estimated_total > 0 else 0.0,
-                    2
-                )
+                "actual_total_minutes": round(actual_total, 2)
             }
         }

@@ -1,373 +1,72 @@
 # Guía de Personalización
 
-**Última Actualización:** 2026-02-17
-**Audiencia:** Usuario Avanzado
-**Nivel:** Intermedio
+**Última Actualización:** 2026-12-23
+**Audiencia:** Usuario avanzado
+
+Cómo adaptar el kit a tu proyecto sin tocar lo que trae. La regla: los archivos bundleados (perfiles, guías, templates) son referencia y se actualizan con el kit; tu adaptación vive en archivos propios.
 
 ---
 
-## Introducción
+## 1. Elegir un perfil
 
-Esta guía explica cómo personalizar Claude Dev Kit para adaptarlo exactamente a tu stack tecnológico y workflow.
+| Perfil | Stack | Arquitectura |
+|--------|-------|--------------|
+| `pyqt-mvc` | PyQt6 desktop | MVC |
+| `fastapi-rest` | FastAPI | En capas |
+| `flask-rest` | Flask API | En capas |
+| `flask-webapp` | Flask + Jinja2 + JS | BFF + SSR |
+| `generic-python` | Python sin framework | Flexible |
+| `hexagonal-ddd-bc` | Python DDD | Hexagonal por Bounded Context |
+| `clean-architecture-bc` | FastAPI + SQLAlchemy async | Clean Architecture por Bounded Context |
 
-**Personalización disponible:**
-- Sistema de perfiles
-- Variables y snippets
-- Configuración de skills
-- Templates custom
-- Quality gates
-
----
-
-## Sistema de Perfiles
-
-Los perfiles definen comportamiento y estructura según tu stack.
-
-### Perfiles Predefinidos
+Se elige al instalar (`installer.py --profile {nombre}`) y queda en `.claude/config.json`. Para listarlos con su descripción:
 
 ```bash
-# Usar perfil predefinido
-python ~/.claude-dev-kit/install/installer.py --profile pyqt-mvc
-```
-
-| Perfil | Stack | Arquitectura | Tests |
-|--------|-------|--------------|-------|
-| pyqt-mvc | PyQt6 Desktop | MVC | pytest-qt |
-| fastapi-rest | FastAPI API | Layered | pytest-asyncio |
-| flask-rest | Flask API | Blueprints | pytest-flask |
-| flask-webapp | Flask Web | MVT | pytest-flask |
-| generic-python | Python | Flexible | pytest |
-| hexagonal-ddd-bc | Python DDD | Hexagonal + BC-first | pytest + httpx |
-| clean-architecture-bc | FastAPI + SQLAlchemy async | Clean Architecture + BC-first | pytest + httpx |
-
-¿Ninguno encaja con tu proyecto? Corré `/adapt-project` una vez — diagnostica la arquitectura real y genera un perfil custom calibrado, sin tener que seguir los pasos manuales de esta sección.
-
-### Crear Perfil Custom
-
-```bash
-# Copiar perfil base
-cp .claude/skills/implement-us/customizations/generic-python.json \
-   .claude/skills/implement-us/customizations/mi-perfil.json
-
-# Editar perfil
-nano .claude/skills/implement-us/customizations/mi-perfil.json
-```
-
-**Ejemplo - Perfil Django Custom:**
-```json
-{
-  "profile_name": "django-custom",
-  "architecture_pattern": "mvt",
-  "component_types": ["Model", "View", "Template", "Form"],
-  "test_framework": "pytest-django",
-  "directory_structure": {
-    "models": "app/models/",
-    "views": "app/views/",
-    "templates": "app/templates/",
-    "tests": "app/tests/"
-  },
-  "quality_gates": {
-    "pylint_threshold": 9.0,
-    "coverage_threshold": 95,
-    "max_complexity": 8
-  }
-}
+jq -r '"\(.profile_metadata.name): \(.profile_metadata.description)"' .claude/skills/implement-us/customizations/*.json
 ```
 
 ---
 
-## Personalización de Skills
+## 2. Adaptar a tu arquitectura real: `/adapt-project`
 
-Modifica comportamiento del skill implement-us.
+Si ningún perfil encaja, corré `/adapt-project` una vez. El skill:
 
-### Archivo de Configuración
+1. Diagnostica tu proyecto (estructura, tests, convenciones) y te pregunta solo lo que no pudo inferir.
+2. Copia el perfil más cercano a `customizations/{slug}-custom.json` y su guía a `guides/{slug}-custom.md`, y los adapta.
+3. Apunta `.claude/config.json` al perfil nuevo y deja `docs/plans/PROJECT-CONTEXT.md`.
+4. Valida con `python .claude/scripts/validate-setup.py --profile {slug}-custom` y te pide **aprobar**, **ajustar** o **rechazar**.
 
-```bash
-# Editar config principal
-nano .claude/skills/implement-us/config.json
-```
-
-### Opciones Principales
-
-```json
-{
-  "profile": "generic-python",
-  "architecture_pattern": "layered",
-  "test_framework": "pytest",
-
-  "phases": {
-    "enable_bdd": true,
-    "enable_integration_tests": true,
-    "enable_quality_gates": true,
-    "enable_documentation": true
-  },
-
-  "quality_gates": {
-    "pylint_threshold": 8.0,
-    "coverage_threshold": 90,
-    "max_complexity": 10,
-    "min_maintainability": 20
-  },
-
-  "tracking": {
-    "auto_start": true,
-    "track_pauses": true
-  }
-}
-```
-
-### Deshabilitar Fases
-
-```json
-{
-  "phases": {
-    "enable_bdd": false,              // Saltar BDD
-    "enable_integration_tests": false // Saltar integración
-  }
-}
-```
+Si volvés a correrlo, la adaptación anterior se renombra a `.prev`; no se pisa.
 
 ---
 
-## Sistema de Variables
+## 3. Qué es de quién
 
-Variables disponibles en templates.
+| Querés cambiar | Dónde | Cómo |
+|----------------|-------|------|
+| Rutas y archivos por componente | Perfil custom (`component_structure`) | Editar el JSON y validar con `--profile` |
+| Clases base, reglas de dependencias, anti-patrones | Guía custom (`guides/{slug}-custom.md`) | Editar la guía; las fases la leen en cada US |
+| Estructura y marcadores de tests | Perfil custom (`test_framework_config`) | Editar el JSON |
+| Umbrales de calidad | `pyproject.toml` | Ver [Configuración](configuration.md#umbrales-de-calidad-pyprojecttoml) |
+| Si una HU lleva BDD, qué fases corren | Contexto de la US | Se decide en la Fase 0 (`bdd` y `phases`) |
+| Texto o estructura de un template | `templates/` | Editar el template; ver [templates](../../templates/README.md) |
+| Arquitectura de referencia del proyecto | Documento de arquitectura | Manda sobre el perfil; lo detecta la Fase 0 |
 
-### Variables Core
-
-| Variable | Descripción | Ejemplo |
-|----------|-------------|---------|
-| `{US_ID}` | ID de historia | US-001 |
-| `{US_TITLE}` | Título de US | Calculadora Simple |
-| `{ARCHITECTURE_PATTERN}` | Patrón arquitectónico | mvc, mvt, layered |
-| `{COMPONENT_TYPE}` | Tipo de componente | Model, View, Controller |
-| `{COMPONENT_PATH}` | Ruta de archivo | src/models/calculator.py |
-| `{TEST_FRAMEWORK}` | Framework de tests | pytest, pytest-qt |
-
-### Usar Variables en Templates
-
-```markdown
-# Plan de Implementación: {US_TITLE}
-
-## Arquitectura: {ARCHITECTURE_PATTERN}
-
-### Componentes
-
-1. {COMPONENT_TYPE}: {COMPONENT_PATH}
-```
-
-**Resultado:**
-```markdown
-# Plan de Implementación: Calculadora Simple
-
-## Arquitectura: MVC
-
-### Componentes
-
-1. Model: src/models/calculator.py
-```
+No hay opciones para saltar fases sueltas ni para relajar umbrales: lo primero se decide por US en la Fase 0 y lo segundo con una excepción explícita (`[aceptar excepción {métrica}: {motivo}]`).
 
 ---
 
-## Personalización de Templates
+## 4. Snippets y templates
 
-Modifica templates para tu proyecto.
-
-### Templates Disponibles
-
-```
-.claude/templates/
-├── bdd/
-│   ├── scenario.feature
-│   └── steps.py
-├── planning/
-│   ├── implementation-plan.md
-│   └── task-breakdown.md
-├── testing/
-│   ├── test-unit.py.tpl
-│   └── test-integration.py.tpl
-└── reporting/
-    └── implementation-report.md
-```
-
-### Modificar Template
-
-```bash
-# Editar template de plan
-nano .claude/templates/planning/implementation-plan.md
-```
-
-**Ejemplo - Agregar sección custom:**
-```markdown
-## Arquitectura
-
-Patrón: {ARCHITECTURE_PATTERN}
-
-## Security Considerations
-
-- [ ] Validación de inputs
-- [ ] Sanitización de datos
-- [ ] Manejo seguro de errores
-
-## Performance
-
-- [ ] Complejidad algorítmica aceptable
-- [ ] Sin cuellos de botella obvios
-```
+Los **snippets** son bloques por perfil (clave `snippets` del perfil) que los templates de test y el plan usan como líneas opcionales: `integration_checklist`, `test_imports` y `test_fixtures`. Para agregar uno: definilo en tu perfil custom y usalo en el template como `{SNIPPET:id}`. Detalle y variables de cada template: [templates/README.md](../../templates/README.md).
 
 ---
 
-## Snippets Custom
+## 5. Problemas frecuentes
 
-Snippets son bloques de código reutilizables.
-
-### Definir Snippet
-
-En tu perfil custom:
-
-```json
-{
-  "snippets": {
-    "django_view": "def {view_name}(request):\n    context = {}\n    return render(request, '{template}', context)",
-    "django_model": "class {ModelName}(models.Model):\n    created_at = models.DateTimeField(auto_now_add=True)\n    updated_at = models.DateTimeField(auto_now=True)"
-  }
-}
-```
-
-### Usar Snippet en Template
-
-```python
-# En test-unit.py.tpl template
-{SNIPPET:django_model}
-```
-
-**Resultado:**
-```python
-class Calculator(models.Model):
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-```
-
----
-
-## Quality Gates Personalizados
-
-Ajusta umbrales según tu proyecto.
-
-### Configuración Estricta
-
-```json
-{
-  "quality_gates": {
-    "pylint_threshold": 9.5,
-    "coverage_threshold": 98,
-    "max_complexity": 6,
-    "min_maintainability": 25
-  }
-}
-```
-
-### Configuración Permisiva
-
-```json
-{
-  "quality_gates": {
-    "pylint_threshold": 7.0,
-    "coverage_threshold": 80,
-    "max_complexity": 15,
-    "min_maintainability": 15
-  }
-}
-```
-
-### Deshabilitar Quality Gates
-
-```json
-{
-  "phases": {
-    "enable_quality_gates": false
-  }
-}
-```
-
----
-
-## Ejemplos Completos
-
-### Ejemplo 1: Django REST Framework
-
-```json
-{
-  "profile_name": "django-rest",
-  "architecture_pattern": "mvt",
-  "test_framework": "pytest-django",
-  "component_types": ["Serializer", "ViewSet", "Model"],
-  "quality_gates": {
-    "pylint_threshold": 9.0,
-    "coverage_threshold": 95
-  },
-  "snippets": {
-    "serializer": "class {Name}Serializer(serializers.ModelSerializer):\n    class Meta:\n        model = {Name}\n        fields = '__all__'",
-    "viewset": "class {Name}ViewSet(viewsets.ModelViewSet):\n    queryset = {Name}.objects.all()\n    serializer_class = {Name}Serializer"
-  }
-}
-```
-
-### Ejemplo 2: CLI Application
-
-```json
-{
-  "profile_name": "python-cli",
-  "architecture_pattern": "layered",
-  "test_framework": "pytest",
-  "phases": {
-    "enable_bdd": false,
-    "enable_integration_tests": true
-  },
-  "quality_gates": {
-    "pylint_threshold": 8.5,
-    "coverage_threshold": 92
-  }
-}
-```
-
----
-
-## Troubleshooting
-
-### Profile not found
-
-**Solución:**
-```bash
-# Listar perfiles disponibles
-ls .claude/skills/implement-us/customizations/
-
-# Usar nombre exacto de archivo (sin .json)
-python installer.py --profile flask-rest
-```
-
-### Template variables not replaced
-
-**Verificar sintaxis:**
-```bash
-# Correcto
-{US_ID}
-
-# Incorrecto
-{{US_ID}}
-$US_ID
-```
-
----
-
-## Recursos Adicionales
-
-- [Configuración](Configuration) - Referencia completa de opciones
-- [Sistema de Templates](DeveloperArchitectureTemplateSystem) - Variables y snippets
-- [Creando Skills](DeveloperContributingCreatingSkills) - Skills custom
-
----
-
-**Anterior:** [Instalación](Installation)
-**Siguiente:** [Configuración](Configuration)
-**Índice:** [Volver al índice](Index)
+| Síntoma | Causa y solución |
+|---------|------------------|
+| La Fase 0 dice que el perfil no existe | `profile` de `.claude/config.json` no coincide con un archivo de `customizations/`. Usá el nombre exacto, sin `.json` |
+| `--profile` marca "idéntico a {perfil}" | El perfil custom es una copia sin adaptar: ajustá rutas, tests y guía |
+| `--profile` marca `design_guide no existe` | Falta `guides/{slug}-custom.md` o la ruta del perfil es incorrecta |
+| Las fases usan rutas que no son las de tu proyecto | El perfil no refleja tu estructura: corré `/adapt-project` con **[actualizar]** |

@@ -20,7 +20,7 @@
     "architecture_pattern": {
       "default": "bff",
       "description": "BFF (Backend for Frontend) + Server-Side Rendering con Jinja2",
-      "available": ["bff", "monolithic-webapp"],
+      "available": ["bff"],
       "pattern_details": {
         "bff": {
           "description": "Webapp actúa como proxy/adaptador a API backend separada",
@@ -64,10 +64,7 @@
         "static_js": "webapp/static/js/{feature}.js",
         "static_css": "webapp/static/css/{feature}.css"
       },
-      "alternative": {
-        "blueprints": "webapp/{feature}/ con routes+templates por feature",
-        "recommended": "templates_by_feature (más organizado)"
-      }
+      "recommended": "templates_by_feature con routes.py central; blueprints por feature no están definidos en este perfil"
     },
     "test_framework": {
       "default": "pytest + Flask test client",
@@ -89,44 +86,6 @@
         "recommendation": "Usar Jest o Vitest para tests de JS si hay mucha lógica frontend"
       }
     },
-    "base_class": {
-      "default": "Flask",
-      "description": "Clase base según el tipo de componente",
-      "by_component": {
-        "app": "Flask (application factory)",
-        "form": "FlaskForm (Flask-WTF)",
-        "blueprint": "Blueprint (organización modular)",
-        "api_client": "object (sin base class específica)",
-        "config": "object (Flask config objects)"
-      },
-      "imports": {
-        "flask": "from flask import Flask, Blueprint, render_template, request",
-        "wtf": "from flask_wtf import FlaskForm",
-        "bootstrap": "from flask_bootstrap import Bootstrap"
-      }
-    },
-    "domain_context": {
-      "default": "webapp",
-      "description": "Contexto de dominio para Flask webapps",
-      "contexts": {
-        "webapp": "Aplicación web fullstack (no API)",
-        "frontend": "Capa de presentación (templates, static)",
-        "backend_proxy": "BFF - proxy a API backend"
-      },
-      "current_layer": "webapp"
-    },
-    "project_root": {
-      "default": "webapp/",
-      "description": "Raíz del proyecto Flask webapp",
-      "structure": {
-        "webapp": "webapp/ (código Python)",
-        "templates": "webapp/templates/ (Jinja2)",
-        "static": "webapp/static/ (CSS, JS, images)",
-        "config": "webapp/config.py",
-        "main": "webapp/__init__.py (application factory)",
-        "tests": "tests/ (root level)"
-      }
-    },
     "async_support": {
       "default": false,
       "description": "Flask webapp es sync por defecto (usa threading, no async/await)",
@@ -140,6 +99,25 @@
     "page_feature": {
       "description": "Feature completo con route, template y assets frontend",
       "base_path": "webapp/",
+      "implementation_order": [
+        "ApiClient",
+        "Forms",
+        "Helpers",
+        "Routes",
+        "Templates",
+        "Javascript",
+        "Css"
+      ],
+      "_comment_order": "El orden es obligatorio: cada elemento depende del anterior. Incluir solo los que la US necesita. ApiClient, Forms y Routes son archivos COMPARTIDOS: la tarea los modifica, no los crea (solo se crean si no existen). Helpers es opcional.",
+      "order_to_files": {
+        "ApiClient": "backend_client.api_client",
+        "Forms": "forms.forms",
+        "Helpers": "helpers.helpers",
+        "Routes": "routes.main_routes",
+        "Templates": "templates.feature_template",
+        "Javascript": "static.javascript",
+        "Css": "static.css"
+      },
       "layers": {
         "routes": {
           "path": "webapp/routes.py",
@@ -148,7 +126,8 @@
           "files": {
             "main_routes": {
               "filename": "routes.py",
-              "class_name": "Blueprint('main', __name__)",
+              "instance": "main_bp = Blueprint('main', __name__)",
+              "mode": "modificar (archivo compartido: se agregan rutas; se crea solo si no existe)",
               "responsibilities": [
                 "Definir rutas HTTP con @app.route o @bp.route",
                 "Renderizar templates con render_template()",
@@ -366,6 +345,7 @@
           "files": {
             "api_client": {
               "filename": "api_client.py",
+              "mode": "modificar (archivo compartido: se agregan métodos; se crea solo si no existe)",
               "class_name": "APIClient",
               "pattern": "HTTP client con requests library",
               "responsibilities": [
@@ -421,6 +401,7 @@
           "files": {
             "forms": {
               "filename": "forms.py",
+              "mode": "modificar (archivo compartido: se agregan forms; se crea solo si no existe)",
               "description": "Definición de forms con Flask-WTF",
               "pattern": "class Form(FlaskForm)",
               "responsibilities": [
@@ -442,6 +423,22 @@
                 "                         validators=[DataRequired(),",
                 "                                   NumberRange(min=0)])",
                 "    submit = SubmitField('Guardar')"
+              ],
+              "optional": true
+            }
+          }
+        },
+        "helpers": {
+          "path": "webapp/",
+          "description": "Funciones puras para adaptar datos de la API a la vista (opcional)",
+          "files": {
+            "helpers": {
+              "filename": "helpers.py",
+              "description": "Transformaciones para la vista: formatear fechas, agrupar datos, armar view-models",
+              "responsibilities": [
+                "Funciones puras, sin Flask ni llamadas a la API",
+                "Se testean como unitarios en tests/unit/",
+                "Sin lógica de negocio: solo presentación"
               ],
               "optional": true
             }
@@ -531,8 +528,8 @@
         "requires": ["client fixture", "mock de api_client"]
       },
       "bdd_tests": {
-        "path": "tests/bdd/",
-        "description": "Tests BDD con pytest-bdd",
+        "path": "tests/step_defs/",
+        "description": "Step definitions de pytest-bdd (los .feature están en tests/features/). Verifican lo observable en el servidor; los criterios solo de JavaScript se verifican a mano",
         "markers": ["bdd"]
       }
     },
@@ -786,67 +783,28 @@
     }
   },
 
-  "_comment_quality_gates": "Quality gates ajustados para Flask webapps",
+  "_comment_quality_gates": "Valores SUGERIDOS para Flask webapps: el umbral vigente vive en pyproject.toml del proyecto (se confirma en Fase 0). CodeGuard no depende del perfil: se detecta en el entorno.",
 
   "quality_gates": {
     "pylint": {
-      "enabled": true,
       "min_score": 8.0,
-      "config_file": ".pylintrc",
       "disable_checks": [
         "too-few-public-methods",
-        "invalid-name",
-        "missing-module-docstring"
-      ],
-      "notes": "Score 8.0+ para código mantenible"
+        "invalid-name"
+      ]
     },
     "cyclomatic_complexity": {
-      "enabled": true,
-      "max_per_function": 10,
-      "tool": "radon cc",
-      "command": "radon cc webapp/ -a -nb",
-      "threshold_grades": {
-        "A": "1-5 (simple)",
-        "B": "6-10 (moderado)",
-        "C": "11-20 (complejo - refactorizar)"
-      },
-      "notes": "Routes pueden ser más complejas si renderizan múltiples templates, pero ideal ≤10"
+      "max_per_function": 10
     },
     "maintainability_index": {
-      "enabled": true,
-      "min_score": 20,
-      "tool": "radon mi",
-      "command": "radon mi webapp/ -nb",
-      "grades": {
-        "A": "20-100 (altamente mantenible)",
-        "B": "10-19 (moderadamente mantenible)"
-      },
-      "notes": "MI >= 20 mínimo para webapps"
+      "min_score": 20
     },
     "coverage": {
-      "enabled": true,
-      "min_percent": 90.0,
-      "tool": "pytest-cov",
-      "command": "pytest --cov=webapp --cov-report=term-missing --cov-fail-under=90",
-      "scope": "Solo Python backend (routes, api_client, forms)",
-      "exclusions": [
-        "__init__.py files",
-        "Config classes",
-        "if __name__ == '__main__' blocks",
-        "Frontend JavaScript (no incluido en coverage)"
-      ],
-      "notes": "Coverage 90% (no 95%) porque frontend JS no se testea con pytest. Solo backend Python."
-    },
-    "frontend_quality": {
-      "note": "Frontend JavaScript NO automatizado en este perfil",
-      "recommendation": "Si hay mucha lógica JS, agregar ESLint manualmente",
-      "tools": {
-        "linting": "ESLint (requiere npm)",
-        "testing": "Jest o Vitest (requiere npm)",
-        "coverage": "Jest coverage (requiere npm)"
-      }
+      "min_percent": 90.0
     }
   },
+
+  "design_guide": "guides/flask-webapp.md",
 
   "_comment_design_patterns": "Patrones de diseño para Flask webapps fullstack",
 
@@ -958,7 +916,6 @@
     }
   },
 
-  "_comment_documentation": "Documentación recomendada para Flask webapps",
 
   "documentation": {
     "readme": {
@@ -996,11 +953,7 @@
 
   "snippets": {
     "integration_checklist": "- [ ] Blueprint registrado con templates\n- [ ] Rutas y formularios configurados\n- [ ] Assets estáticos agregados",
-    "architecture_code_blocks": "### Blueprint Registration\n\n```python\n# En __init__.py o app.py\nfrom .blueprints import {blueprint_name}\n\napp.register_blueprint({blueprint_name}.bp)\n```\n\n### View Function\n\n```python\n# En blueprint\n@bp.route('/{ROUTE_PATH}', methods=['GET', 'POST'])\ndef {view_name}():\n    form = {FORM_CLASS}()\n    if form.validate_on_submit():\n        # Procesar formulario\n        return redirect(url_for('{next_view}'))\n    return render_template('{TEMPLATE_NAME}', form=form)\n```",
-    "manual_testing_specifics": "### Pruebas de Navegación\n\n- [x] Todas las páginas accesibles\n- [x] Formularios validan correctamente\n- [x] Mensajes flash se muestran\n- [x] Redirecciones funcionan\n\n### Pruebas de UI\n\n- [x] CSS y assets cargan correctamente\n- [x] Responsive design validado en móvil\n- [x] JavaScript funciona (si aplica)",
     "test_imports": "from flask import url_for\nfrom unittest.mock import Mock, patch\nfrom dataclasses import replace",
-    "test_signals_class": "",
-    "test_integration_class": "class TestIntegracion:\n    \"\"\"Tests de integración de vistas.\"\"\"\n\n    @pytest.fixture\n    def client(self):\n        \"\"\"Cliente de test de Flask.\"\"\"\n        app.config['TESTING'] = True\n        with app.test_client() as client:\n            with app.app_context():\n                db.create_all()\n            yield client\n            with app.app_context():\n                db.drop_all()\n\n    def test_vista_completa(self, client):\n        \"\"\"Test de vista end-to-end.\"\"\"\n        response = client.get(url_for('{VIEW_NAME}'))\n\n        assert response.status_code == 200\n        assert b'{EXPECTED_CONTENT}' in response.data\n\n",
     "test_fixtures": "@pytest.fixture\ndef mock_dependencia():\n    \"\"\"Mock de dependencia externa.\"\"\"\n    mock = Mock()\n    mock.metodo.return_value = valor_esperado\n    return mock\n\n\n@pytest.fixture\ndef app_context():\n    \"\"\"Contexto de aplicación Flask.\"\"\"\n    with app.app_context():\n        yield"
   }
 }
