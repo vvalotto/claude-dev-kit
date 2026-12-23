@@ -190,6 +190,29 @@ class TestCopyFrameworkFiles:
         installer.copy_framework_files(target, dry_run=False)
         assert (target / "scripts" / "validate-setup.py").read_text() == "v2"
 
+    def test_copy_excluye_readmes_y_cache(self, installer, tmp_path, monkeypatch):
+        """Las reglas con 'exclude' no copian la documentación del kit ni los __pycache__."""
+        fake_source = tmp_path / "kit"
+        (fake_source / "tracking" / "__pycache__").mkdir(parents=True)
+        (fake_source / "tracking" / "__pycache__" / "x.pyc").write_text("")
+        (fake_source / "tracking" / "README.md").write_text("doc del kit")
+        (fake_source / "tracking" / "time_tracker.py").write_text("ok")
+        monkeypatch.setattr(installer, "kit_root", fake_source)
+        fake_rules = [{"source": "tracking", "target": "{target_dir}/tracking", "description": "T",
+                       "exclude": ["README.md", "__pycache__", "*.pyc"]}]
+        monkeypatch.setitem(installer.config["installation"], "copy_rules", fake_rules)
+        target = tmp_path / ".claude"
+        installer.copy_framework_files(target, dry_run=False)
+        assert (target / "tracking" / "time_tracker.py").exists()
+        assert not (target / "tracking" / "README.md").exists()
+        assert not (target / "tracking" / "__pycache__").exists()
+
+    def test_config_real_excluye_readmes_del_kit(self, installer):
+        """La config real no instala los README del kit en los proyectos."""
+        rules = {r["source"]: r for r in installer.config["installation"]["copy_rules"]}
+        for source in ("skills", "templates", "tracking"):
+            assert "README.md" in rules[source].get("exclude", [])
+
     def test_config_real_incluye_validador(self, installer):
         """La config real del instalador copia validate-setup.py al proyecto."""
         sources = [r["source"] for r in installer.config["installation"]["copy_rules"]]

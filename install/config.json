@@ -102,18 +102,21 @@
         "source": "skills",
         "target": "{target_dir}/skills",
         "recursive": true,
+        "exclude": ["README.md", "__pycache__", "*.pyc"],
         "description": "Skills (implement-us, etc.)"
       },
       {
         "source": "templates",
         "target": "{target_dir}/templates",
         "recursive": true,
+        "exclude": ["README.md", "__pycache__", "*.pyc"],
         "description": "Templates (BDD, planning, testing, reporting)"
       },
       {
         "source": "tracking",
         "target": "{target_dir}/tracking",
         "recursive": true,
+        "exclude": ["README.md", "__pycache__", "*.pyc"],
         "description": "Time tracking system"
       },
       {

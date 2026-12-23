@@ -32,7 +32,6 @@ architecture_doc: "none"
 architecture_match: unknown
 project_context: false
 codeguard: false   # comentario
-thresholds: "pyproject.toml"
 ---
 # Contexto
 """
