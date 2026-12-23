@@ -1985,6 +1985,120 @@ def run_report_check(target: Path, us_id: str) -> int:
 # FUNCIÓN PRINCIPAL
 # =============================================================================
 
+PROFILE_GATE_KEYS = {
+    "pylint": "min_score",
+    "cyclomatic_complexity": "max_per_function",
+    "maintainability_index": "min_score",
+    "coverage": "min_percent",
+}
+
+
+def _base_dir_of(path_template: str) -> str:
+    """Directorio fijo de una ruta con placeholders: 'src/{bc}/' -> 'src'."""
+    fixed = path_template.replace("\\", "/")
+    if "{" in fixed:
+        fixed = fixed.split("{", 1)[0].rsplit("/", 1)[0] if "/" in fixed.split("{", 1)[0] else ""
+    return fixed.strip("/")
+
+
+def profile_problems(target: Path, name: str) -> Tuple[List[str], List[str]]:
+    """Revisar un perfil de customizations/. Returns (errores, avisos)."""
+    errors: List[str] = []
+    warnings: List[str] = []
+    path = target / PROFILES_DIR / f"{name}.json"
+    if not path.exists():
+        return [f"no existe {path}"], warnings
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        return [f"JSON inválido: {exc}"], warnings
+    if not isinstance(data, dict):
+        return ["el perfil debe ser un objeto JSON"], warnings
+
+    meta = data.get("profile_metadata")
+    if not isinstance(meta, dict) or meta.get("name") != name:
+        errors.append(f"profile_metadata.name debe ser '{name}'")
+
+    structure = data.get("component_structure")
+    if not isinstance(structure, dict) or not structure:
+        errors.append("falta component_structure (rutas y archivos de cada tipo de componente)")
+    else:
+        for key, entry in structure.items():
+            base = entry.get("base_path") if isinstance(entry, dict) else None
+            if not isinstance(base, str):
+                errors.append(f"component_structure.{key} no define base_path")
+            elif _base_dir_of(base) and not (target / _base_dir_of(base)).exists():
+                warnings.append(f"component_structure.{key}: {_base_dir_of(base)}/ no existe todavía en el proyecto")
+
+    tfc = data.get("test_framework_config")
+    if not isinstance(tfc, dict) or not tfc.get("runner"):
+        errors.append("falta test_framework_config.runner")
+    elif not isinstance(tfc.get("markers"), dict) or not tfc["markers"]:
+        warnings.append("test_framework_config.markers vacío: la Fase 0 no registrará marcadores")
+
+    gates = data.get("quality_gates", {})
+    if not isinstance(gates, dict):
+        errors.append("quality_gates debe ser un objeto")
+    else:
+        for gate, value in gates.items():
+            if gate.startswith("_"):
+                continue
+            key = PROFILE_GATE_KEYS.get(gate)
+            if key is None:
+                warnings.append(f"quality_gates.{gate}: métrica desconocida (se ignora)")
+            elif not isinstance(value, dict) or isinstance(value.get(key), bool) \
+                    or not isinstance(value.get(key), (int, float)):
+                errors.append(f"quality_gates.{gate}.{key} debe ser un número")
+
+    guide = data.get("design_guide")
+    if not isinstance(guide, str) or not guide:
+        errors.append("falta design_guide (guía de diseño del perfil)")
+    elif not (target / PROFILES_DIR.parent / guide).exists():
+        errors.append(f"design_guide no existe: {guide}")
+
+    architecture = data.get("variables", {}).get("architecture_pattern", {})
+    if not isinstance(architecture, dict) or not architecture.get("default"):
+        warnings.append("variables.architecture_pattern.default no definido: se usa el de config.json base")
+
+    config_path = target / ".claude" / "config.json"
+    if not config_path.exists():
+        warnings.append(".claude/config.json no existe: /implement-us no sabrá qué perfil usar")
+    else:
+        try:
+            active = json.loads(config_path.read_text(encoding="utf-8")).get("profile")
+        except json.JSONDecodeError:
+            active = None
+        if active != name:
+            errors.append(f".claude/config.json apunta a '{active}', no a '{name}'")
+
+    body = {k: v for k, v in data.items() if k != "profile_metadata" and not k.startswith("_")}
+    for other in sorted((target / PROFILES_DIR).glob("*.json")):
+        if other.stem == name:
+            continue
+        try:
+            other_data = json.loads(other.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            continue
+        other_body = {k: v for k, v in other_data.items() if k != "profile_metadata" and not k.startswith("_")}
+        if other_body == body:
+            warnings.append(f"idéntico a {other.stem}: no se adaptó nada")
+            break
+    return errors, warnings
+
+
+def run_profile_check(target: Path, name: str) -> int:
+    """Validar un perfil de customizations/ y su guía. Returns 0 si no hay errores."""
+    print(f"\n{Colors.BOLD}Perfil {name}{Colors.NC}\n")
+    errors, warnings = profile_problems(target, name)
+    for problem in errors:
+        _line("error", problem)
+    for problem in warnings:
+        _line("warn", problem)
+    if not errors:
+        _line("ok", f"Perfil {name}", "válido" if not warnings else "válido, con avisos")
+    return 1 if errors else 0
+
+
 def main():
     """Punto de entrada principal del validador"""
 
@@ -2045,7 +2159,8 @@ Exit codes:
     parser.add_argument(
         '--profile',
         default=None,
-        help='Con --tools: perfil a usar (default: clave "profile" de .claude/config.json)'
+        help='Con --tools: perfil a usar (default: clave "profile" de .claude/config.json). '
+             'Solo: validar ese perfil de customizations/ y su guía (/adapt-project)'
     )
 
     parser.add_argument(
@@ -2152,7 +2267,8 @@ Exit codes:
         Colors.disable()
 
     # Modos del pipeline /implement-us: reemplazan la validación de instalación
-    if args.tools or args.context or args.feature or args.plan or args.edges or args.bdd_results or args.quality or args.docs or args.report:
+    if args.tools or args.context or args.feature or args.plan or args.edges or args.bdd_results or args.quality or args.docs or args.report \
+            or (args.profile and not args.tools):
         manual = [int(n) for n in re.findall(r"\d+", args.manual)]
         exit_codes = []
         if args.tools:
@@ -2171,6 +2287,8 @@ Exit codes:
             exit_codes.append(run_quality_check(args.target, args.quality, args.accept))
         if args.docs:
             exit_codes.append(run_docs_check(args.target, args.docs))
+        if args.profile and not args.tools:
+            exit_codes.append(run_profile_check(args.target, args.profile))
         if args.report:
             exit_codes.append(run_report_check(args.target, args.report) if args.check
                               else run_report(args.target, args.report))

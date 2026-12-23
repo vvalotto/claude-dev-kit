@@ -1203,3 +1203,139 @@ class TestRunReport:
             result = subprocess.run([sys.executable, str(SCRIPT), "--target", str(project), "--no-color",
                                      "--report", "US-999", *extra], capture_output=True, text=True)
             assert result.returncode == 1
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Tests: --profile (validación de un perfil de customizations/)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _profile(**overrides):
+    data = {
+        "profile_metadata": {"name": "mi-proyecto-custom"},
+        "variables": {"architecture_pattern": {"default": "hexagonal"}},
+        "component_structure": {"feature": {"base_path": "src/{bc}/"}},
+        "test_framework_config": {"runner": "pytest", "markers": {"unit": "aislados"}},
+        "quality_gates": {"pylint": {"min_score": 8.0}, "coverage": {"min_percent": 90}},
+        "design_guide": "guides/mi-proyecto-custom.md",
+    }
+    data.update(overrides)
+    return data
+
+
+@pytest.fixture
+def profile_project(project):
+    skill = project / ".claude" / "skills" / "implement-us"
+    (skill / "guides").mkdir()
+    (skill / "guides" / "mi-proyecto-custom.md").write_text("# Guía", encoding="utf-8")
+    (project / "src").mkdir()
+    (skill / "customizations" / "mi-proyecto-custom.json").write_text(json.dumps(_profile()), encoding="utf-8")
+    (project / ".claude" / "config.json").write_text(json.dumps({"profile": "mi-proyecto-custom"}))
+    return project
+
+
+def _write_profile(project, data):
+    path = project / ".claude" / "skills" / "implement-us" / "customizations" / "mi-proyecto-custom.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+class TestBaseDirOf:
+    @pytest.mark.parametrize("template,expected", [
+        ("src/{bc}/", "src"), ("app/api/{feature}/", "app/api"), ("app/", "app"),
+        ("{bc}/x", ""), ("a/b/{x}/c", "a/b"),
+    ])
+    def test_directorio_fijo(self, template, expected):
+        assert vs._base_dir_of(template) == expected
+
+
+class TestProfileProblems:
+    def test_perfil_valido(self, profile_project):
+        assert vs.profile_problems(profile_project, "mi-proyecto-custom") == ([], [])
+        assert vs.run_profile_check(profile_project, "mi-proyecto-custom") == 0
+
+    def test_no_existe(self, profile_project):
+        errors, _ = vs.profile_problems(profile_project, "otro")
+        assert errors
+
+    def test_json_invalido(self, profile_project):
+        path = profile_project / vs.PROFILES_DIR / "mi-proyecto-custom.json"
+        path.write_text("{no es json", encoding="utf-8")
+        errors, _ = vs.profile_problems(profile_project, "mi-proyecto-custom")
+        assert "JSON inválido" in errors[0]
+
+    def test_nombre_distinto_del_archivo(self, profile_project):
+        _write_profile(profile_project, _profile(profile_metadata={"name": "otro"}))
+        errors, _ = vs.profile_problems(profile_project, "mi-proyecto-custom")
+        assert any("profile_metadata.name" in e for e in errors)
+
+    def test_sin_component_structure(self, profile_project):
+        _write_profile(profile_project, _profile(component_structure={}))
+        errors, _ = vs.profile_problems(profile_project, "mi-proyecto-custom")
+        assert any("component_structure" in e for e in errors)
+
+    def test_componente_sin_base_path(self, profile_project):
+        _write_profile(profile_project, _profile(component_structure={"f": {}}))
+        errors, _ = vs.profile_problems(profile_project, "mi-proyecto-custom")
+        assert any("base_path" in e for e in errors)
+
+    def test_ruta_inexistente_es_aviso(self, profile_project):
+        _write_profile(profile_project, _profile(component_structure={"f": {"base_path": "lib/{x}/"}}))
+        errors, warnings = vs.profile_problems(profile_project, "mi-proyecto-custom")
+        assert errors == [] and any("lib/" in w for w in warnings)
+
+    def test_sin_runner(self, profile_project):
+        _write_profile(profile_project, _profile(test_framework_config={"markers": {"a": "b"}}))
+        errors, _ = vs.profile_problems(profile_project, "mi-proyecto-custom")
+        assert any("runner" in e for e in errors)
+
+    def test_sin_marcadores_es_aviso(self, profile_project):
+        _write_profile(profile_project, _profile(test_framework_config={"runner": "pytest"}))
+        errors, warnings = vs.profile_problems(profile_project, "mi-proyecto-custom")
+        assert errors == [] and any("markers" in w for w in warnings)
+
+    def test_umbral_no_numerico(self, profile_project):
+        _write_profile(profile_project, _profile(quality_gates={"pylint": {"min_score": "ocho"}}))
+        errors, _ = vs.profile_problems(profile_project, "mi-proyecto-custom")
+        assert any("quality_gates.pylint.min_score" in e for e in errors)
+
+    def test_metrica_desconocida_es_aviso(self, profile_project):
+        _write_profile(profile_project, _profile(quality_gates={"ruff": {"x": 1}}))
+        errors, warnings = vs.profile_problems(profile_project, "mi-proyecto-custom")
+        assert errors == [] and any("ruff" in w for w in warnings)
+
+    def test_guia_inexistente(self, profile_project):
+        (profile_project / ".claude" / "skills" / "implement-us" / "guides" / "mi-proyecto-custom.md").unlink()
+        errors, _ = vs.profile_problems(profile_project, "mi-proyecto-custom")
+        assert any("design_guide no existe" in e for e in errors)
+
+    def test_sin_design_guide(self, profile_project):
+        data = _profile()
+        del data["design_guide"]
+        _write_profile(profile_project, data)
+        errors, _ = vs.profile_problems(profile_project, "mi-proyecto-custom")
+        assert any("falta design_guide" in e for e in errors)
+
+    def test_config_apunta_a_otro_perfil(self, profile_project):
+        (profile_project / ".claude" / "config.json").write_text(json.dumps({"profile": "generic-python"}))
+        errors, _ = vs.profile_problems(profile_project, "mi-proyecto-custom")
+        assert any("config.json apunta" in e for e in errors)
+
+    def test_sin_config_es_aviso(self, profile_project):
+        (profile_project / ".claude" / "config.json").unlink()
+        errors, warnings = vs.profile_problems(profile_project, "mi-proyecto-custom")
+        assert errors == [] and any("config.json" in w for w in warnings)
+
+    def test_copia_sin_adaptar(self, profile_project):
+        base = _profile(profile_metadata={"name": "base"})
+        (profile_project / vs.PROFILES_DIR / "base.json").write_text(json.dumps(base), encoding="utf-8")
+        _, warnings = vs.profile_problems(profile_project, "mi-proyecto-custom")
+        assert any("idéntico a base" in w for w in warnings)
+
+    def test_cli(self, profile_project):
+        import subprocess
+        import sys
+        ok = subprocess.run([sys.executable, str(SCRIPT), "--target", str(profile_project), "--no-color",
+                             "--profile", "mi-proyecto-custom"], capture_output=True, text=True)
+        assert ok.returncode == 0
+        bad = subprocess.run([sys.executable, str(SCRIPT), "--target", str(profile_project), "--no-color",
+                              "--profile", "no-existe"], capture_output=True, text=True)
+        assert bad.returncode == 1
