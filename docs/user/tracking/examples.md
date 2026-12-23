@@ -16,7 +16,7 @@ $ /implement-us US-001
 $ /track-report US-001
 ```
 
-**Resultado:** Reporte completo con tiempo por fase, métricas de varianza.
+**Resultado:** Reporte completo con tiempo real por fase.
 
 ## Ejemplo 2: Implementación con Pausas
 
@@ -46,7 +46,7 @@ $ /track-report US-002
 **Resultado:**
 - Reporte muestra pausa de 15m
 - Tiempo efectivo excluye la pausa
-- Métricas correctas de varianza
+- Las pausas no se cuentan como trabajo
 
 ## Ejemplo 3: Análisis Retrospectivo
 
@@ -54,18 +54,18 @@ $ /track-report US-002
 # Ver historial completo
 $ /track-history
 
-# Identificar US con mayor varianza
-# Ejemplo: US-005 tiene +45% de varianza
+# Identificar la US que más tiempo real llevó
+# Ejemplo: US-005 tardó el doble que el promedio
 
 # Revisar reporte detallado
 $ /track-report US-005
 
 # Analizar por fase:
-# Fase 3 (Implementación): +30m sobre estimado
-# Fase 4 (Tests Unitarios): +15m sobre estimado
+# Fase 3 (Implementación): 1h 20m
+# Fase 4 (Tests Unitarios): 45m
 
-# Conclusión: Ajustar estimaciones de implementación y testing
-# para futuras USs similares
+# Conclusión: implementación y testing concentran el tiempo;
+# revisar si el plan de esas USs era demasiado grande
 ```
 
 ## Ejemplo 4: Comparación de Múltiples USs
@@ -144,11 +144,11 @@ $ /track-report US-011
 $ /track-report US-012
 
 # Observar patrón:
-# - Fase 3 (Implementación): Siempre +20-30% sobre estimado
-# - Fase 4 (Tests): Generalmente dentro del estimado
-# - Fase 7 (Quality Gates): Siempre bajo el estimado
+# - Fase 3 (Implementación): siempre la que más tiempo lleva
+# - Fase 4 (Tests): le sigue de cerca
+# - Fase 7 (Quality Gates): casi siempre la más corta
 
-# Acción: Aumentar estimaciones de Fase 3 en un 25%
+# Acción: partir las US grandes antes de la Fase 3
 ```
 
 ## Formato de Reportes
@@ -168,11 +168,10 @@ Tareas completadas: 10/15 (67%)
 Estado: ✅ Completado
 Tiempo total: 3h 45m
 Tiempo efectivo: 3h 15m
-Varianza: +15m (+8.3%)
 
 Fases ejecutadas: 10 fases
 Pausas: 1 pausa (30m)
-Insights: Implementación más lenta de lo esperado
+Fase más larga: Fase 3 - Implementación
 ```
 
 ### Track History

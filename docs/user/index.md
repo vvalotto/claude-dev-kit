@@ -208,7 +208,7 @@ Tracking automático de tiempo por fase y tarea durante la implementación:
 - ⏸️ **Pausas manuales** - `/track-pause` con razón opcional
 - ▶️ **Reanudación** - `/track-resume` desde pausa
 - 📊 **Reportes** - `/track-status`, `/track-report`, `/track-history`
-- 📈 **Varianza** - Tiempo estimado vs. real por tarea
+- 🕐 **Tiempo real** - Duración por fase y por tarea (sin estimaciones)
 
 **Ver:** [Tracking - Guía de Usuario](UserTrackingUserGuide)
 

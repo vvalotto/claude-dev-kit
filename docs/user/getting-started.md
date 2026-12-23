@@ -204,7 +204,7 @@ cat > docs/user-stories/US-001.md << 'EOF'
 # US-001: Calculadora Simple
 
 **Prioridad:** Alta
-**Estimación:** 2 horas
+**Puntos:** 3
 
 ## Descripción
 
@@ -404,15 +404,13 @@ Al terminar la US:
 📊 Reporte de Tiempo - US-001
 
 Tiempo Total: 1h 45min
-Tiempo Estimado: 2h
-Varianza: -15min (mejor que estimado)
 
 Desglose por Fase:
-✅ Fase 0 - Validación: 2min (est: 2min)
-✅ Fase 1 - BDD: 5min (est: 5min)
-✅ Fase 2 - Planning: 8min (est: 10min)
-✅ Fase 3 - Implementación: 25min (est: 30min)
-✅ Fase 4 - Tests Unitarios: 20min (est: 25min)
+✅ Fase 0 - Validación: 2min
+✅ Fase 1 - BDD: 5min
+✅ Fase 2 - Planning: 8min
+✅ Fase 3 - Implementación: 25min
+✅ Fase 4 - Tests Unitarios: 20min
 ...
 
 Pausas:

@@ -9,7 +9,7 @@ Sistema de tracking automático de tiempo basado en dataclasses Python y persist
 ### Core (tracking/)
 
 #### time_tracker.py
-- **Task**: Dataclass para tareas individuales con métricas de varianza
+- **Task**: Dataclass para tareas individuales con tiempo real
 - **Phase**: Dataclass para fases del skill (0-9) con lista de tareas
 - **Pause**: Dataclass para pausas manuales con razón y duración
 - **TimeTracker**: Gestor central con métodos de lifecycle y persistencia
@@ -84,7 +84,6 @@ flowchart TD
 task_id: str
 task_name: str
 task_type: str
-estimated_minutes: float
 started_at: datetime
 completed_at: datetime
 elapsed_seconds: int
