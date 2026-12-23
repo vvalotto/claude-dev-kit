@@ -304,6 +304,8 @@ git push origin feature/mi-feature
 - Claude Code CLI
 - Proyecto Python (opcional para pruebas)
 
+Para desarrollar el kit y correr su suite: `pip install -r requirements-dev.txt` y `python -m pytest tests -q`.
+
 ---
 
 ## 🐛 Reportar Issues
