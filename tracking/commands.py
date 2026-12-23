@@ -283,7 +283,6 @@ def track_report(us_id: Optional[str] = None) -> Dict[str, Any]:
 ━━━ Archivos ━━━
 
 • Tracking: {tracking_file}
-• Reporte:  docs/reports/{metadata['us_id']}-tracking-report.md (generado al finalizar)
 """
 
         return {

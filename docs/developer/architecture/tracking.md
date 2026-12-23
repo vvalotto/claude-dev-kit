@@ -30,7 +30,7 @@ CLI de tracking invocado por el skill `/implement-us` en cada fase:
 
 Todos los subcomandos salvo `init` aceptan `--us-id` opcional; si se omite, el CLI detecta el tracking activo (`completed_at == null`).
 
-> `track.py` es el CLI legado (v1.3). Ya no lo usa ninguna fase del skill.
+> `track.py`, el CLI legado de la v1.3, se eliminó en la v2.0.0: el CLI vigente es `tracker_cli.py`.
 
 #### reports.py
 - **format_duration()**: Formatea segundos a formato legible
