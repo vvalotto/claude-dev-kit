@@ -1,5 +1,5 @@
 {
-  "version": "1.1",
+  "version": "2.0.0",
   "profiles": {
     "pyqt-mvc": {
       "name": "PyQt + MVC",
@@ -158,7 +158,7 @@
     ]
   },
   "messages": {
-    "welcome": "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n🚀 Claude Dev Kit - Installer v1.0\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n",
+    "welcome": "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n🚀 Claude Dev Kit - Installer v2.0\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n",
     "success": "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n✅ Instalación completada exitosamente!\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nPróximos pasos:\n1. Revisar CLAUDE.md generado\n2. Configurar tu proyecto en .claude/config.json\n3. Ejecutar: /implement-us US-001\n",
     "validation_running": "🔍 Ejecutando validación de instalación...\n",
     "already_exists": "⚠️  El directorio .claude/ ya existe.\n\nOpciones:\n- Usar --force para sobrescribir\n- Eliminar .claude/ manualmente\n- Cancelar instalación\n"

@@ -8,7 +8,7 @@ Este archivo proporciona orientación a Claude Code al trabajar en este reposito
 
 **Claude Dev Kit** es un framework de desarrollo agnóstico de dominio que automatiza la implementación de historias de usuario con Claude Code. Proporciona skills reutilizables, templates y un sistema de tracking de tiempo.
 
-**Estado Actual:** v2.0.0 en preparación (rama `refactor/implement-us-auditoria`); la última versión publicada es v1.8.0. El refactor alinea orquestador, fases, perfiles, guías y docs; cambia formatos de artefactos y de perfiles (ver CHANGELOG al publicarse).
+**Estado Actual:** v2.0.0 — Estable. El refactor alinea orquestador, fases, perfiles, guías y docs; cambia formatos de artefactos y de perfiles (ver CHANGELOG).
 
 ---
 
@@ -154,4 +154,4 @@ main                    # Releases de producción
 
 ---
 
-**Última Actualización:** 2026-12-23 — refactor v2.0.0 (en preparación)
+**Última Actualización:** 2026-12-23 — v2.0.0

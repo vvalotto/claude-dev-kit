@@ -16,7 +16,7 @@ Uso:
     python installer.py --profile fastapi-rest --dry-run
 
 Autor: Victor Valotto
-Versión: 1.0.0
+Versión: 2.0.0
 """
 
 import argparse

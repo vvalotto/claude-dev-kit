@@ -2,11 +2,11 @@
 
 > Framework agnóstico de dominio para implementación automatizada de historias de usuario con Claude Code
 
-[![Version](https://img.shields.io/badge/version-1.8.0-blue.svg)](https://github.com/vvalotto/claude-dev-kit/releases/tag/v1.8.0)
+[![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](https://github.com/vvalotto/claude-dev-kit/releases/tag/v2.0.0)
 [![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/status-stable-brightgreen.svg)](https://github.com/vvalotto/claude-dev-kit)
-[![Tests](https://img.shields.io/badge/tests-156%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/tests-346%20passed-brightgreen.svg)](tests/)
 [![Coverage](https://img.shields.io/badge/coverage-99%25-brightgreen.svg)](tests/)
 
 ---
@@ -203,6 +203,15 @@ Templates parametrizados con variables y snippets:
 ---
 
 ## 🗺️ Roadmap
+
+### v2.0.0 ✅ (Completado — 2026-12-23)
+
+- ✅ Pipeline `/implement-us` rediseñado: el plan define el *qué* y el perfil con su guía de diseño define el *cómo*; una aprobación por fase (`aprobar` / `ajustar` / `rechazar`)
+- ✅ Modelo de tests por fase (caja negra, caja blanca, integración por arista, BDD) y Fase 7 solo sobre los archivos del plan, con CodeGuard como primera opción
+- ✅ `scripts/validate-setup.py` verifica contexto, plan, tests, calidad, documentación y reporte; `/adapt-project` valida el perfil custom
+- ✅ BDD se decide solo en la Fase 0 (sin `--skip-bdd`); retomar y volver de fase por tracking
+- ✅ Perfiles y `config.json` reducidos a lo que el kit lee; los skills `/track-*` ahora se instalan; el instalador ejecuta la validación post-instalación
+- ⚠️ Cambia formatos de artefactos y perfiles: reinstalar el kit (ver CHANGELOG). Python 3.10 o superior
 
 ### v1.8.0 ✅ (Completado — 2026-11-18)
 

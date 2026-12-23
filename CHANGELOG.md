@@ -5,9 +5,13 @@ Todos los cambios notables de Claude Dev Kit se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
-## [Sin publicar] — v2.0.0
+## [Sin publicar]
 
-Refactor del pipeline `/implement-us` (rama `refactor/implement-us-auditoria`). **Cambia formatos de
+---
+
+## [2.0.0] - 2026-12-23
+
+Refactor del pipeline `/implement-us`. **Cambia formatos de
 artefactos y de perfiles: los proyectos con una instalación anterior deben reinstalar el kit** y, si
 tienen un perfil custom, volver a correr `/adapt-project`.
 
