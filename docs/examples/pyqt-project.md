@@ -1,5 +1,8 @@
 # Tutorial: PyQt6 MVC - Calculadora Simple
 
+
+> **⚠️ Ejemplo ilustrativo.** Este tutorial se escribió con una versión anterior del pipeline: los nombres de fase, las respuestas de aprobación (ahora `aprobar` / `ajustar` / `rechazar`), los formatos de artefactos y los umbrales pueden diferir. El flujo vigente está en `skills/implement-us/` (`skill.md`, `conventions.md`, `artifacts.md`) y su resumen en [docs/skills/implement-us/index.md](../skills/implement-us/index.md).
+
 **Stack:** PyQt6 (pyqt-mvc)
 **Tiempo Estimado:** 45-60 minutos
 **Nivel:** Principiante
