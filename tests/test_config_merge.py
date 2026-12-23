@@ -22,7 +22,7 @@ class TestMergeConfigsCommon:
     REQUIRED_KEYS = {
         "version", "profile", "profile_name", "installed_at",
         "architecture_pattern", "test_framework", "component_types",
-        "patterns", "variables"
+        "patterns"
     }
 
     def test_merge_has_required_keys(self, installer):
@@ -68,9 +68,9 @@ class TestMergeConfigsPyQt:
         assert "Model" in types
         assert "Controller" in types
 
-    def test_merge_pyqt_variables(self, installer):
-        result = installer.merge_configs("pyqt-mvc")
-        assert result["variables"]["base_class"] == "ModeloBase"
+    def test_merge_no_variables_key(self, installer):
+        """El .claude/config.json no duplica variables del perfil."""
+        assert "variables" not in installer.merge_configs("pyqt-mvc")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -93,9 +93,6 @@ class TestMergeConfigsFastAPI:
         assert "Service" in types
         assert "Repository" in types
 
-    def test_merge_fastapi_variables(self, installer):
-        result = installer.merge_configs("fastapi-rest")
-        assert result["variables"]["base_class"] == "BaseModel"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -118,9 +115,6 @@ class TestMergeConfigsFlaskRest:
         assert "Service" in types
         assert "Repository" in types
 
-    def test_merge_flask_rest_variables(self, installer):
-        result = installer.merge_configs("flask-rest")
-        assert "base_class" in result["variables"]
 
 
 # ─────────────────────────────────────────────────────────────────────────────

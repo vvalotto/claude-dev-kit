@@ -107,8 +107,7 @@ Creá o actualizá el archivo con la forma que genera el instalador. La clave qu
   "architecture_pattern": "<variables.architecture_pattern.default>",
   "test_framework": "<test_framework_config.runner>",
   "component_types": ["<variables.component_type.available>"],
-  "patterns": [],
-  "variables": {}
+  "patterns": []
 }
 ```
 

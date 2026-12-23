@@ -59,6 +59,7 @@ tienen un perfil custom, volver a correr `/adapt-project`.
 ### Eliminado
 
 - `--skip-bdd`, `tracking/track.py` (CLI legado), `tests/manual/`, estimaciones y varianza del tracking.
+- `variables` del `.claude/config.json` generado por el instalador (nadie las leía) y los diagramas SVG y el pptx de `docs/` que ningún documento referenciaba (siguen en el historial de git).
 - Archivados (no borrados): planes y briefs de `docs/mejoras/` en `docs/mejoras/archivo/`, tickets de la
   v1.x en `gestion/archivo/`.
 

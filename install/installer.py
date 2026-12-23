@@ -282,8 +282,7 @@ class ClaudeDevKitInstaller:
             'architecture_pattern': profile_config['architecture_pattern'],
             'test_framework': profile_config['test_framework'],
             'component_types': profile_config['component_types'],
-            'patterns': profile_config['patterns'],
-            'variables': profile_config.get('variables', {})
+            'patterns': profile_config['patterns']
         }
 
         return merged
