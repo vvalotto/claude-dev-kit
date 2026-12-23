@@ -204,6 +204,29 @@ class TestTimeTrackerPhases:
         started_tracker.end_phase(0)
         assert started_tracker.phases[0].elapsed_seconds >= 5
 
+    def test_start_phase_abierta_se_continua(self, started_tracker):
+        started_tracker.start_phase(3, "Fase 3")
+        started_tracker.current_phase = None  # sesión interrumpida
+        started_tracker.start_phase(3, "Fase 3")
+        assert len(started_tracker.phases) == 1
+        assert started_tracker.current_phase is started_tracker.phases[0]
+
+    def test_start_phase_cerrada_crea_nueva_entrada(self, started_tracker):
+        started_tracker.start_phase(3, "Fase 3")
+        started_tracker.end_phase(3)
+        started_tracker.start_phase(3, "Fase 3")
+        assert len(started_tracker.phases) == 2
+        assert started_tracker.phases[1].status == "in_progress"
+
+    def test_end_phase_cierra_la_entrada_mas_reciente(self, started_tracker):
+        started_tracker.start_phase(3, "Fase 3")
+        started_tracker.end_phase(3)
+        primera = started_tracker.phases[0].completed_at
+        started_tracker.start_phase(3, "Fase 3")
+        started_tracker.end_phase(3)
+        assert started_tracker.phases[0].completed_at == primera
+        assert started_tracker.phases[1].status == "completed"
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Tests: TimeTracker — Tareas

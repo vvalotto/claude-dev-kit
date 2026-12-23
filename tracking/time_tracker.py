@@ -190,6 +190,17 @@ class TimeTracker:
             phase_number: Número de la fase (0-9)
             phase_name: Nombre descriptivo de la fase
         """
+        abierta = next(
+            (p for p in reversed(self.phases)
+             if p.phase_number == phase_number and p.status == "in_progress"),
+            None
+        )
+        if abierta:
+            # La fase quedó abierta (sesión interrumpida): se continúa, no se duplica
+            self.current_phase = abierta
+            self._save()
+            return
+
         phase = Phase(
             phase_number=phase_number,
             phase_name=phase_name,
@@ -374,10 +385,10 @@ class TimeTracker:
             phase_number: Número de la fase (0-9)
 
         Returns:
-            La fase correspondiente o None si no existe
+            La entrada más reciente de esa fase o None si no existe
         """
         return next(
-            (p for p in self.phases if p.phase_number == phase_number),
+            (p for p in reversed(self.phases) if p.phase_number == phase_number),
             None
         )
 
