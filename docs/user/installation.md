@@ -37,7 +37,7 @@ Esta guía cubre la instalación completa de Claude Dev Kit en tu proyecto, incl
 
 | Software | Versión Mínima | Verificación |
 |----------|----------------|--------------|
-| **Python** | 3.9+ | `python --version` |
+| **Python** | 3.10+ | `python --version` |
 | **Git** | 2.0+ | `git --version` |
 | **Claude Code CLI** | Latest | `claude --version` |
 
@@ -46,7 +46,7 @@ Esta guía cubre la instalación completa de Claude Dev Kit en tu proyecto, incl
 ```bash
 # Verificar Python
 python --version
-# Debe mostrar: Python 3.9.x o superior
+# Debe mostrar: Python 3.10.x o superior
 
 # Verificar Git
 git --version
@@ -57,7 +57,7 @@ claude --version
 # Debe mostrar versión de Claude Code
 ```
 
-> **Importante:** Si Python muestra versión <3.9, actualízalo antes de continuar.
+> **Importante:** Si Python muestra versión <3.10, actualízalo antes de continuar.
 
 ### Proyecto Python (Opcional)
 
@@ -413,7 +413,7 @@ python ~/.claude-dev-kit/scripts/validate-setup.py
 
 **Output esperado:**
 ```
-✅ Python 3.9+ detected
+✅ Python 3.10+ detected
 ✅ Git installed
 ✅ Claude Code installed
 ✅ Config file valid

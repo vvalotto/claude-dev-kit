@@ -3,7 +3,7 @@
 > Framework agnóstico de dominio para implementación automatizada de historias de usuario con Claude Code
 
 [![Version](https://img.shields.io/badge/version-1.8.0-blue.svg)](https://github.com/vvalotto/claude-dev-kit/releases/tag/v1.8.0)
-[![Python](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org)
+[![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/status-stable-brightgreen.svg)](https://github.com/vvalotto/claude-dev-kit)
 [![Tests](https://img.shields.io/badge/tests-156%20passed-brightgreen.svg)](tests/)
@@ -299,7 +299,7 @@ git push origin feature/mi-feature
 
 ## 📋 Prerequisitos
 
-- Python 3.8 o superior
+- Python 3.10 o superior
 - Git 2.0+
 - Claude Code CLI
 - Proyecto Python (opcional para pruebas)

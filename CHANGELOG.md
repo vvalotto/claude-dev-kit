@@ -13,6 +13,7 @@ tienen un perfil custom, volver a correr `/adapt-project`.
 
 ### Cambiado (incompatible)
 
+- **Python 3.10 o superior** (antes 3.8/3.9 según el documento). `validate-setup.py --edges` usa `sys.stdlib_module_names`, que existe desde 3.10.
 - **Aprobación:** un solo vocabulario, `aprobar` / `ajustar` / `rechazar`, y una aprobación por fase
   (la Fase 0 no tiene; la Fase 3 aprueba por componente). Convención en `conventions.md`.
 - **Orquestador (`skill.md`):** reescrito (347 → 125 líneas). Retoma por tracking, vuelve a una fase

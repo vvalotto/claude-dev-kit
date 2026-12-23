@@ -42,9 +42,9 @@ Al finalizar, tendrás el framework instalado y una historia de usuario completa
 
 Antes de comenzar, asegúrate de tener:
 
-- ✅ **Python 3.9 o superior** instalado
+- ✅ **Python 3.10 o superior** instalado
   ```bash
-  python --version  # Debe mostrar 3.9+
+  python --version  # Debe mostrar 3.10+
   ```
 
 - ✅ **Git** instalado y configurado
@@ -514,8 +514,8 @@ Error: Python 3.9+ required. Found: 3.8.10
 
 **Solución:**
 1. Verificar versión actual: `python --version`
-2. Actualizar Python a 3.9 o superior
-3. En sistemas con múltiples versiones, usar `python3.9` o `python3.11` explícitamente
+2. Actualizar Python a 3.10 o superior
+3. En sistemas con múltiples versiones, usar `python3.10` o `python3.12` explícitamente
 4. Re-ejecutar instalador
 
 ---

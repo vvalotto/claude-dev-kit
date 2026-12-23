@@ -649,8 +649,8 @@ Perfiles disponibles:
         Colors.disable()
 
     # Verificar versión de Python
-    if sys.version_info < (3, 8):
-        print(f"{Colors.RED}Error: Se requiere Python 3.8 o superior{Colors.NC}")
+    if sys.version_info < (3, 10):
+        print(f"{Colors.RED}Error: Se requiere Python 3.10 o superior{Colors.NC}")
         print(f"Versión actual: {sys.version}")
         sys.exit(1)
 

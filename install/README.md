@@ -359,7 +359,7 @@ python installer.py --profile generic-python --yes --no-color
 # 1. Instalar Homebrew (si no está instalado)
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
-# 2. Instalar Python 3.8+
+# 2. Instalar Python 3.10+
 brew install python3
 
 # 3. Clonar Claude Dev Kit
@@ -383,7 +383,7 @@ python3 ~/.claude-dev-kit/scripts/validate-setup.py
 # 1. Actualizar sistema
 sudo apt update
 
-# 2. Instalar Python 3.8+
+# 2. Instalar Python 3.10+
 sudo apt install python3 python3-pip git
 
 # 3. Clonar Claude Dev Kit
@@ -404,7 +404,7 @@ python3 ~/.claude-dev-kit/scripts/validate-setup.py
 ### Linux (Fedora/RHEL)
 
 ```bash
-# 1. Instalar Python 3.8+
+# 1. Instalar Python 3.10+
 sudo dnf install python3 git
 
 # 2. Clonar Claude Dev Kit
@@ -422,7 +422,7 @@ cd ~/projects/mi-proyecto
 ### Windows
 
 ```powershell
-# 1. Instalar Python 3.8+ desde https://www.python.org/downloads/
+# 1. Instalar Python 3.10+ desde https://www.python.org/downloads/
 # Asegúrate de marcar "Add Python to PATH"
 
 # 2. Instalar Git desde https://git-scm.com/download/win
@@ -474,12 +474,12 @@ sudo apt install python3
 **Síntoma:**
 ```
 Error: Python 3.7 no es compatible
-Se requiere Python 3.8 o superior
+Se requiere Python 3.10 o superior
 ```
 
 **Solución:**
 
-Actualiza Python a versión 3.8+:
+Actualiza Python a versión 3.10+:
 
 **macOS:**
 ```bash
