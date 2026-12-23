@@ -264,8 +264,6 @@ Presentale al usuario, en un solo mensaje, lo que entendiste de la HU y la propu
 
 Esperá una de esas respuestas. Si el usuario escribe otra cosa (una pregunta, un comentario), respondela y volvé a pedir la confirmación: **no la asumas**.
 
-> **Precedencia:** si el skill se invocó con `--skip-bdd`, BDD queda en **No** sin importar la propuesta. Informalo en el mensaje.
-
 ### 4.5 Si BDD aplica
 
 ```bash
