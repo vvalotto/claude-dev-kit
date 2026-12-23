@@ -683,58 +683,20 @@
 
   "quality_gates": {
     "pylint": {
-      "enabled": true,
       "min_score": 8.0,
-      "config_file": ".pylintrc",
       "disable_checks": [
         "too-few-public-methods",
         "invalid-name"
-      ],
-      "notes": "Score 8.0+ indica código mantenible. Proyecto real (app_termostato): 8.41/10"
+      ]
     },
     "cyclomatic_complexity": {
-      "enabled": true,
-      "max_per_function": 10,
-      "tool": "radon cc",
-      "command": "radon cc app/ -a -nb",
-      "threshold_grades": {
-        "A": "1-5 (simple)",
-        "B": "6-10 (moderado)",
-        "C": "11-20 (complejo - refactorizar)",
-        "D": "21+ (muy complejo - dividir)"
-      },
-      "notes": "CC <= 10 es el estándar. Proyecto real (app_termostato): CC promedio 1.75"
+      "max_per_function": 10
     },
     "maintainability_index": {
-      "enabled": true,
-      "min_score": 25,
-      "tool": "radon mi",
-      "command": "radon mi app/ -nb",
-      "grades": {
-        "A": "20-100 (altamente mantenible)",
-        "B": "10-19 (moderadamente mantenible)",
-        "C": "0-9 (difícil de mantener)"
-      },
-      "notes": "MI >= 25 recomendado para APIs. Proyecto real (app_termostato): MI 92.21/100"
+      "min_score": 25
     },
     "coverage": {
-      "enabled": true,
-      "min_percent": 95.0,
-      "tool": "pytest-cov",
-      "command": "pytest --cov=app --cov-report=term-missing --cov-fail-under=95",
-      "exclusions": [
-        "__init__.py files",
-        "Config classes",
-        "if __name__ == '__main__' blocks"
-      ],
-      "notes": "95%+ coverage para APIs REST. Proyecto real (app_termostato): 100%"
-    },
-    "type_checking": {
-      "enabled": true,
-      "tool": "mypy",
-      "command": "mypy app/ --ignore-missing-imports",
-      "strictness": "moderate",
-      "notes": "Type hints mejoran mantenibilidad (opcional pero recomendado)"
+      "min_percent": 95.0
     }
   },
 
@@ -961,10 +923,7 @@
 
   "snippets": {
     "integration_checklist": "- [ ] Blueprint registrado en aplicación\n- [ ] Rutas configuradas\n- [ ] Validación de requests implementada",
-    "architecture_code_blocks": "### Blueprint Registration\n\n```python\n# En __init__.py o app.py\nfrom .blueprints import {blueprint_name}\n\napp.register_blueprint(\n    {blueprint_name}.bp,\n    url_prefix='/{URL_PREFIX}'\n)\n```\n\n### Route Definition\n\n```python\n# En blueprint\n@bp.route('/{ROUTE_PATH}', methods=['GET'])\ndef {route_name}():\n    service = {SERVICE_CLASS}()\n    return jsonify(service.{method_name}())\n```",
-    "manual_testing_specifics": "### Pruebas con Cliente HTTP\n\n- [x] Endpoints responden correctamente\n- [x] Validación de schemas funciona\n- [x] Códigos de estado HTTP correctos\n- [x] Manejo de errores validado\n\n### Pruebas de Integración API\n\n- [x] Autenticación funciona (si aplica)\n- [x] CORS configurado correctamente\n- [x] Base de datos persiste correctamente",
     "test_imports": "from flask import json\nfrom unittest.mock import Mock, patch\nfrom dataclasses import replace",
-    "test_signals_class": "",
     "test_fixtures": "@pytest.fixture\ndef mock_dependencia():\n    \"\"\"Mock de dependencia externa.\"\"\"\n    mock = Mock()\n    mock.metodo.return_value = valor_esperado\n    return mock\n\n\n@pytest.fixture\ndef app_context():\n    \"\"\"Contexto de aplicación Flask.\"\"\"\n    with app.app_context():\n        yield"
   }
 }

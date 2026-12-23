@@ -269,60 +269,28 @@
         "raise NotImplementedError",
         "@abstractmethod"
       ]
-    },
-    "pytest_options": [
-      "-v",
-      "--tb=short",
-      "--strict-markers",
-      "--asyncio-mode=auto",
-      "--cov=app",
-      "--cov-report=term-missing",
-      "--cov-report=html"
-    ]
+    }
   },
 
   "_comment_quality_gates": "Valores SUGERIDOS para APIs REST: el umbral vigente vive en pyproject.toml del proyecto (se confirma en Fase 0). CodeGuard no depende del perfil: se detecta en el entorno.",
 
   "quality_gates": {
     "pylint": {
-      "enabled": true,
       "min_score": 8.5,
-      "config_file": ".pylintrc",
-      "exclude_patterns": [
-        "tests/*",
-        "app/db/migrations/*",
-        "*/__init__.py"
-      ],
       "disable_checks": [
         "too-few-public-methods",
         "too-many-arguments",
         "redefined-outer-name"
-      ],
-      "notes": "APIs tienen muchos parámetros (query params, path params, body)"
+      ]
     },
     "cyclomatic_complexity": {
-      "enabled": true,
-      "max_per_function": 10,
-      "tool": "radon",
-      "exclude_patterns": ["tests/*", "app/db/migrations/*"]
+      "max_per_function": 10
     },
     "maintainability_index": {
-      "enabled": true,
-      "min_score": 25,
-      "tool": "radon",
-      "exclude_patterns": ["tests/*"],
-      "notes": "APIs bien diseñadas tienen MI alto (servicios pequeños y cohesivos)"
+      "min_score": 25
     },
     "coverage": {
-      "enabled": true,
-      "min_percent": 95.0,
-      "tool": "pytest-cov",
-      "exclude_patterns": [
-        "tests/*",
-        "app/db/migrations/*",
-        "*/__init__.py"
-      ],
-      "notes": "APIs son fáciles de testear (mockeables, inyección de dependencias)"
+      "min_percent": 95.0
     }
   },
 
@@ -553,10 +521,7 @@
 
   "snippets": {
     "integration_checklist": "- [ ] Router registrado en aplicación principal\n- [ ] Dependencias inyectadas\n- [ ] Endpoints validados",
-    "architecture_code_blocks": "### Router Registration\n\n```python\n# En main.py o app.py\nfrom .routers import {router_name}\n\napp.include_router(\n    {router_name}.router,\n    prefix=\"/{ENDPOINT_PREFIX}\",\n    tags=[\"{TAG_NAME}\"]\n)\n```\n\n### Dependency Injection\n\n```python\n# En router\n@router.get(\"/{ENDPOINT_PATH}\")\nasync def {endpoint_name}(\n    service: {SERVICE_CLASS} = Depends(get_{service_name}_service)\n):\n    return await service.{method_name}()\n```",
-    "manual_testing_specifics": "### Pruebas con Cliente HTTP\n\n- [x] Endpoints responden correctamente\n- [x] Validación de schemas funciona\n- [x] Códigos de estado HTTP correctos\n- [x] Manejo de errores validado\n\n### Pruebas de Integración API\n\n- [x] Autenticación funciona (si aplica)\n- [x] Rate limiting validado (si aplica)\n- [x] CORS configurado correctamente",
     "test_imports": "from httpx import AsyncClient\nfrom unittest.mock import Mock, patch, AsyncMock\nfrom dataclasses import replace",
-    "test_signals_class": "",
     "test_fixtures": "@pytest.fixture\ndef mock_dependencia():\n    \"\"\"Mock de dependencia externa.\"\"\"\n    mock = AsyncMock()\n    mock.metodo.return_value = valor_esperado\n    return mock\n\n\n@pytest.fixture\nasync def test_client():\n    \"\"\"Cliente async para tests de endpoints.\"\"\"\n    async with AsyncClient(app=app, base_url=\"http://test\") as client:\n        yield client"
   }
 }

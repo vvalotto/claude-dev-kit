@@ -825,60 +825,20 @@
 
   "quality_gates": {
     "pylint": {
-      "enabled": true,
       "min_score": 8.0,
-      "config_file": ".pylintrc",
       "disable_checks": [
         "too-few-public-methods",
         "invalid-name"
-      ],
-      "notes": "Score 8.0+ para código mantenible"
+      ]
     },
     "cyclomatic_complexity": {
-      "enabled": true,
-      "max_per_function": 10,
-      "tool": "radon cc",
-      "command": "radon cc webapp/ -a -nb",
-      "threshold_grades": {
-        "A": "1-5 (simple)",
-        "B": "6-10 (moderado)",
-        "C": "11-20 (complejo - refactorizar)"
-      },
-      "notes": "Routes pueden ser más complejas si renderizan múltiples templates, pero ideal ≤10"
+      "max_per_function": 10
     },
     "maintainability_index": {
-      "enabled": true,
-      "min_score": 20,
-      "tool": "radon mi",
-      "command": "radon mi webapp/ -nb",
-      "grades": {
-        "A": "20-100 (altamente mantenible)",
-        "B": "10-19 (moderadamente mantenible)"
-      },
-      "notes": "MI >= 20 mínimo para webapps"
+      "min_score": 20
     },
     "coverage": {
-      "enabled": true,
-      "min_percent": 90.0,
-      "tool": "pytest-cov",
-      "command": "pytest --cov=webapp --cov-report=term-missing --cov-fail-under=90",
-      "scope": "Solo Python backend (routes, api_client, forms)",
-      "exclusions": [
-        "__init__.py files",
-        "Config classes",
-        "if __name__ == '__main__' blocks",
-        "Frontend JavaScript (no incluido en coverage)"
-      ],
-      "notes": "Coverage 90% (no 95%) porque frontend JS no se testea con pytest. Solo backend Python."
-    },
-    "frontend_quality": {
-      "note": "Frontend JavaScript NO automatizado en este perfil",
-      "recommendation": "Si hay mucha lógica JS, agregar ESLint manualmente",
-      "tools": {
-        "linting": "ESLint (requiere npm)",
-        "testing": "Jest o Vitest (requiere npm)",
-        "coverage": "Jest coverage (requiere npm)"
-      }
+      "min_percent": 90.0
     }
   },
 
@@ -1032,10 +992,7 @@
 
   "snippets": {
     "integration_checklist": "- [ ] Blueprint registrado con templates\n- [ ] Rutas y formularios configurados\n- [ ] Assets estáticos agregados",
-    "architecture_code_blocks": "### Blueprint Registration\n\n```python\n# En __init__.py o app.py\nfrom .blueprints import {blueprint_name}\n\napp.register_blueprint({blueprint_name}.bp)\n```\n\n### View Function\n\n```python\n# En blueprint\n@bp.route('/{ROUTE_PATH}', methods=['GET', 'POST'])\ndef {view_name}():\n    form = {FORM_CLASS}()\n    if form.validate_on_submit():\n        # Procesar formulario\n        return redirect(url_for('{next_view}'))\n    return render_template('{TEMPLATE_NAME}', form=form)\n```",
-    "manual_testing_specifics": "### Pruebas de Navegación\n\n- [x] Todas las páginas accesibles\n- [x] Formularios validan correctamente\n- [x] Mensajes flash se muestran\n- [x] Redirecciones funcionan\n\n### Pruebas de UI\n\n- [x] CSS y assets cargan correctamente\n- [x] Responsive design validado en móvil\n- [x] JavaScript funciona (si aplica)",
     "test_imports": "from flask import url_for\nfrom unittest.mock import Mock, patch\nfrom dataclasses import replace",
-    "test_signals_class": "",
     "test_fixtures": "@pytest.fixture\ndef mock_dependencia():\n    \"\"\"Mock de dependencia externa.\"\"\"\n    mock = Mock()\n    mock.metodo.return_value = valor_esperado\n    return mock\n\n\n@pytest.fixture\ndef app_context():\n    \"\"\"Contexto de aplicación Flask.\"\"\"\n    with app.app_context():\n        yield"
   }
 }

@@ -231,21 +231,13 @@
 
   "quality_gates": {
     "pylint": {
-      "enabled": true,
-      "min_score": 8.0,
-      "scope": "src/{bc}/entities/ + src/{bc}/use_cases/"
+      "min_score": 8.0
     },
     "cyclomatic_complexity": {
-      "enabled": true,
-      "max_per_function": 10,
-      "tool": "radon"
+      "max_per_function": 10
     },
     "coverage": {
-      "enabled": true,
-      "min_percent": 90.0,
-      "tool": "pytest-cov",
-      "scope": "src/{bc}/entities/ + src/{bc}/use_cases/",
-      "notes": "interface_adapters y frameworks no cuentan para el umbral mínimo"
+      "min_percent": 90.0
     }
   },
 
