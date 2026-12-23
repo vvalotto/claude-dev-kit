@@ -5,7 +5,62 @@ Todos los cambios notables de Claude Dev Kit se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
-## [Sin publicar]
+## [Sin publicar] — v2.0.0
+
+Refactor del pipeline `/implement-us` (rama `refactor/implement-us-auditoria`). **Cambia formatos de
+artefactos y de perfiles: los proyectos con una instalación anterior deben reinstalar el kit** y, si
+tienen un perfil custom, volver a correr `/adapt-project`.
+
+### Cambiado (incompatible)
+
+- **Aprobación:** un solo vocabulario, `aprobar` / `ajustar` / `rechazar`, y una aprobación por fase
+  (la Fase 0 no tiene; la Fase 3 aprueba por componente). Convención en `conventions.md`.
+- **Orquestador (`skill.md`):** reescrito (347 → 125 líneas). Retoma por tracking, vuelve a una fase
+  anterior repitiendo hasta la que falló, y lee `phases` del contexto. Se elimina `--skip-bdd`: BDD se
+  decide en la Fase 0 (`bdd: false` y `phases` en el contexto).
+- **Fases 0 a 9 reescritas.** El plan define *qué* y el perfil con su guía de diseño define *cómo*.
+  Modelo de tests: caja negra antes del código (Fase 3), caja blanca y cobertura de ramas (Fase 4),
+  integración por arista de dependencia (Fase 5), BDD con `scenarios()` y cruce con JUnit (Fase 6).
+- **Quality gates (Fase 7):** miden solo los archivos del plan; CodeGuard primera opción, `pylint` y
+  `radon` como respaldo; los umbrales viven en `pyproject.toml` y los perfiles solo los sugieren.
+  Excepciones únicamente con `[aceptar excepción {métrica}: {motivo}]`.
+- **Contexto de la US** con encabezado YAML validable (`--context`); sin la clave `thresholds`.
+- **Perfiles y `config.json`:** `quality_gates` reducido a valores sugeridos; se eliminan `phases`,
+  `tracking`, `git_config`, `documentation_config`, las variables `base_class`, `domain_context` y
+  `project_root`, y los snippets `architecture_code_blocks`, `manual_testing_specifics` y
+  `test_signals_class`. Cada perfil apunta a su guía con `design_guide`.
+- **Tracking:** se eliminan estimaciones y varianza (`start-task` ya no recibe minutos; `/track-report`,
+  `/track-status` y `/track-history` muestran solo tiempo real). `end-phase` cierra la entrada más
+  reciente de la fase y `start-phase` sobre una fase abierta la continúa. `status` lista las fases
+  completadas. Los JSON anteriores siguen cargando.
+- **Reporte final:** un solo template; los hechos los genera `validate-setup.py --report` y el agente
+  completa cuatro secciones.
+- `adapt-project`: copia y adapta también la guía de diseño, adapta `test_framework_config`, valida con
+  `--profile` y pide aprobación; al actualizar renombra lo anterior a `.prev`.
+- `flask-rest`: la interfaz ABC del repositorio pasa a `general/{feature}/` (antes, como en
+  `app_termostato`, junto a los datos).
+- Documentación: `docs/skills/implement-us/phase-N.md` son resúmenes que enlazan a la fase real;
+  se reescriben `configuration.md` y `customization.md` (describían opciones inexistentes).
+
+### Agregado
+
+- `scripts/validate-setup.py`: modos `--tools`, `--context`, `--feature`, `--plan` (`--complete`),
+  `--edges` (`--check`), `--bdd-results`, `--quality` (`--accept`), `--docs`, `--report` (`--check`) y
+  `--profile`.
+- Guías de diseño por perfil en `skills/implement-us/guides/`.
+- Los skills `/track-*` ahora se instalan (estaban fuera de `skills/`, así que el instalador no los copiaba).
+
+### Corregido
+
+- El instalador ejecuta de verdad la validación post-instalación (era un stub que buscaba el script en
+  una ruta inexistente) y valida `skill.md` (antes `SKILL.md`, que falla donde se distinguen mayúsculas).
+- El instalador ya no copia a los proyectos los README del kit ni `__pycache__`.
+
+### Eliminado
+
+- `--skip-bdd`, `tracking/track.py` (CLI legado), `tests/manual/`, estimaciones y varianza del tracking.
+- Archivados (no borrados): planes y briefs de `docs/mejoras/` en `docs/mejoras/archivo/`, tickets de la
+  v1.x en `gestion/archivo/`.
 
 ---
 

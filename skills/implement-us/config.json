@@ -7,7 +7,7 @@
     "description": "Implementador asistido de Historias de Usuario siguiendo el patrón arquitectónico configurado para el proyecto",
     "author": "Claude Dev Kit",
     "created": "2026-02-13",
-    "last_updated": "2026-02-27"
+    "last_updated": "2026-12-23"
   },
 
   "_comment_variables": "Variables globales del skill - Pueden ser sobrescritas por perfiles de customización",
