@@ -1,188 +1,108 @@
-# Convenciones de Escritura — implement-us
+# Convenciones — implement-us
 
-Este archivo define la convención estructural que deben seguir **todos los archivos de fase** del skill `/implement-us`.
-
-Su propósito es distinguir con claridad el contenido que el agente **debe ejecutar** del contenido que el agente puede **consultar como referencia**.
+Reglas comunes que cumplen **todos los archivos de fase** y el orquestador (`skill.md`). Si una fase las contradice, vale este archivo.
 
 ---
 
-## El problema que resuelve
+## 1. Instrucción contra ejemplo
 
-Los agentes digitales no distinguen automáticamente entre instrucciones y ejemplos. Un bloque de código Python dentro de un archivo de fase puede ser interpretado como documentación en lugar de una acción a ejecutar.
+Un agente no distingue solo entre lo que debe ejecutar y lo que es ilustración. Por eso:
 
-**Ejemplo del problema:**
-
-```python
-# Esto parece documentación — el agente puede ignorarlo
-tracker.start_phase(7, "Quality Gates")
-```
-
-Este bloque fue diseñado para que el agente lo ejecutara, pero al estar dentro de un bloque de código sin contexto imperativo, el agente lo trata como referencia y no lo ejecuta.
-
-**La convención define cómo evitar esta ambigüedad.**
+- **Todo paso es una instrucción en lenguaje natural, en segunda persona imperativa** ("Ejecutá", "Verificá", "Escribí"), con el comando o la acción exacta. Un bloque de código nunca va suelto: lo precede la orden que lo justifica.
+- **Un paso marcado con 🔴 es obligatorio y mecánico**: ejecuta un comando y no se avanza hasta que termine bien (precondiciones, tracking, validaciones, aprobación). Un paso sin marca es trabajo del agente (leer, decidir, escribir) y se hace igual, **en el orden en que aparece**.
+- **Un ejemplo se presenta como ejemplo** ("Ejemplo:", "Formato:"). No se ponen implementaciones completas de código dentro de una fase: lo que se implementa sale del plan y de las guías del perfil.
+- **Nada depende de la conversación.** El agente puede estar en una sesión nueva: todo lo que necesita sale de los artefactos (`artifacts.md`).
+- Se escribe en voseo, sin estimaciones de tiempo (PRIN-001).
 
 ---
 
-## Tipos de Sección
-
-### 🔴 Sección Imperativa
-
-Marcada con el encabezado: `## 🔴 Acción Requerida — {descripción breve}`
-
-El agente **DEBE** ejecutar el contenido de esta sección antes de avanzar.
-
-**Características:**
-- Usa lenguaje en imperativo directo: "Ejecutá", "Verificá", "Generá"
-- Especifica el comando o acción concreta a realizar
-- Puede incluir bloques de código, pero siempre precedidos de la instrucción en lenguaje natural
-- Termina con una condición de salida clara
-
-**Ejemplo correcto:**
-
-> **🔴 Acción Requerida — Iniciar tracking de fase**
->
-> Antes de cualquier otra acción en esta fase, ejecutá el siguiente comando:
-> ```bash
-> python .claude/tracking/tracker_cli.py start-phase 7 "Quality Gates"
-> ```
-> No avances al siguiente paso hasta que el comando se haya ejecutado exitosamente.
-
----
-
-### 📖 Sección de Referencia
-
-Marcada con el encabezado: `## 📖 Referencia — {descripción breve}`
-
-El agente puede consultar su contenido para orientarse, pero **no está obligado a ejecutarlo**.
-
-**Características:**
-- Contiene contexto, ejemplos, explicaciones y alternativas
-- Puede incluir código de ejemplo, pero como ilustración
-- No contiene instrucciones de acción directa
-
-**Ejemplo correcto:**
-
-> **📖 Referencia — Umbrales de calidad por perfil**
->
-> Los umbrales varían según el perfil activo del proyecto. Ver tabla a continuación para referencia. Los valores reales a usar se leen del archivo `config.json` del perfil.
->
-> | Perfil | Pylint | Coverage |
-> |--------|--------|----------|
-> | PyQt   | ≥ 8.0  | ≥ 90%    |
-> | FastAPI| ≥ 8.5  | ≥ 95%    |
-
----
-
-### ✅ Checklist de Salida
-
-Marcada con el encabezado: `## ✅ Checklist de Salida`
-
-Aparece **al final de cada fase**. El agente debe confirmar cada ítem antes de avanzar a la siguiente fase.
-
-**Características:**
-- Lista de condiciones verificables (no subjetivas)
-- Cada ítem especifica cómo verificar la condición (comando `ls`, resultado de test, etc.)
-- El agente no puede avanzar si algún ítem no está marcado
-
-**Ejemplo correcto:**
-
-```markdown
-## ✅ Checklist de Salida
-
-Antes de avanzar a Fase 3, confirmá que:
-- [ ] `docs/plans/{US_ID}-plan.md` existe en disco: `ls docs/plans/{US_ID}-plan.md`
-- [ ] El plan fue presentado al usuario
-- [ ] El usuario aprobó el plan explícitamente
-- [ ] Tracking de Fase 2 cerrado
-```
-
----
-
-### 🚫 Bloqueo Explícito
-
-Marcado con el encabezado: `## 🚫 STOP`
-
-Se usa cuando el agente **no puede avanzar** bajo ninguna circunstancia sin cumplir una condición específica.
-
-**Diferencia con checklist:** el bloqueo es incondicional; el agente debe detenerse y esperar respuesta o resultado.
-
-**Ejemplo correcto:**
-
-> **🚫 STOP — No avances a Fase 3 hasta que:**
-> 1. `docs/plans/{US_ID}-plan.md` exista en disco ✅
-> 2. El usuario haya respondido explícitamente con aprobación del plan
->
-> Presentá el plan al usuario y esperá su respuesta antes de continuar.
-
----
-
-## Formato de Instrucción Imperativa
-
-Dentro de una sección imperativa, el texto debe:
-
-1. **Usar segunda persona imperativa:** "Ejecutá", "Verificá", "Generá", "Leé"
-2. **Ser específico:** indicar el comando exacto, la ruta exacta o la acción concreta
-3. **No asumir contexto de la conversación:** el agente puede estar en una sesión diferente a la que generó el plan
-
-### Antes / Después
-
-**❌ Antes (ambiguo):**
-```python
-tracker.start_phase(7, "Quality Gates")
-```
-
-**✅ Después (imperativo):**
-> **🔴 Acción Requerida — Iniciar tracking de fase**
-> Ejecutá antes de cualquier otra acción:
-> `python .claude/tracking/tracker_cli.py start-phase 7 "Quality Gates"`
-
----
-
-**❌ Antes (descriptivo sin acción):**
-> El plan debe existir antes de implementar.
-
-**✅ Después (verificación explícita):**
-> **🔴 Acción Requerida — Verificar existencia del plan**
-> Ejecutá: `ls docs/plans/{US_ID}-plan.md`
-> Si el archivo no existe, ejecutá Fase 2 antes de continuar.
-
----
-
-## Aplicación en los Archivos de Fase
-
-Cada archivo de fase debe tener la siguiente estructura mínima:
+## 2. Esqueleto de un archivo de fase
 
 ```markdown
 # Fase N: {Nombre}
 
-**Objetivo:** {descripción concisa}
+**Objetivo:** {una frase}
 
----
+> **📌 Instrucción de ejecución:** Seguir este archivo de arriba a abajo, en el orden en que aparecen los pasos. No saltar ni reordenar.
 
-## 🔴 Acción Requerida — Verificar precondiciones
-{verificación de artefactos de fase anterior}
+**Principios** (opcional: las reglas propias de la fase)
 
-## 🔴 Acción Requerida — Iniciar tracking
-{comando de inicio de tracking}
-
----
-
-{Contenido de la fase: pasos, secciones imperativas y de referencia}
-
----
-
+## Paso 1 🔴 — Verificar precondiciones      # comandos de validate-setup.py y artefactos previos
+## Paso 2 🔴 — Iniciar tracking              # tracker_cli.py start-phase N "Nombre"
+## Paso 3… — {pasos de trabajo}
+## Paso k 🔴 — STOP — Presentar y obtener aprobación
 ## ✅ Checklist de Salida
-{lista de condiciones verificables antes de avanzar}
+## Paso n 🔴 — Cerrar tracking               # tracker_cli.py end-phase N
 
-## 🔴 Acción Requerida — Cerrar tracking
-{comando de cierre de tracking}
-
----
-
-**Siguiente fase:** [Fase N+1]
+**Fase anterior:** …   **Siguiente fase:** …
 ```
 
+Excepciones: la Fase 0 inicia el tracking después de crearlo (`init`), y la Fase 3 aprueba por componente dentro de su ciclo (ver §3). La Fase 9 cierra además la US con `tracker_cli.py end`.
+
 ---
 
-**Referenciado por:** `skill.md`, todos los archivos de fase
-**Aplicado en:** Tickets TICKET-073 a TICKET-077
+## 3. Aprobación
+
+El usuario decide con **tres respuestas**, y solo con ellas:
+
+| Respuesta | Efecto |
+|-----------|--------|
+| **[aprobar]** | La fase avanza (a la tarea siguiente en la Fase 3). |
+| **[ajustar {indicación}]** | El agente aplica lo indicado, vuelve a validar y presenta de nuevo. |
+| **[rechazar]** | El agente pregunta el motivo y vuelve al paso o fase que corresponda. |
+
+Cualquier otra respuesta (un "ok", un "dale", una duda) **no se interpreta como aprobación**: el agente pregunta cuál de las tres opciones corresponde. Solo **[aprobar]** avanza.
+
+**Cuántas aprobaciones hay:** una por fase, al final, antes de cerrar el tracking. Excepciones: la **Fase 0** no tiene aprobación (el usuario decide perfil, BDD y umbrales dentro del paso, y un 🚫 STOP detiene lo que falte) y la **Fase 3** aprueba **por componente**.
+
+| Fase | Qué aprueba el usuario |
+|------|------------------------|
+| 0 | — (sin aprobación) |
+| 1 | Escenarios BDD |
+| 2 | Plan de implementación |
+| 3 | Cada componente |
+| 4 | Tests unitarios (caja blanca) |
+| 5 | Tests de integración |
+| 6 | Escenarios BDD ejecutados y verificaciones manuales |
+| 7 | Resultado de calidad |
+| 8 | Documentación |
+| 9 | Reporte final |
+
+El paso de aprobación se presenta con el encabezado `🚫 STOP` y termina con las tres respuestas. El agente espera: no sigue por su cuenta mientras no haya **[aprobar]**.
+
+---
+
+## 4. Excepciones de calidad
+
+Un umbral no se relaja para que pase una fase. Si el usuario decide que una métrica no aplica a un componente, lo dice con sus palabras:
+
+`[aceptar excepción {métrica}: {motivo}]`
+
+El agente no propone ni concede excepciones por su cuenta. La excepción se registra con `validate-setup.py --quality {US_ID} --accept {métrica}="{motivo}"`, cubre solo esa métrica y queda en `quality.json` y en el reporte final.
+
+---
+
+## 5. Verificación mecánica
+
+Lo que se puede comprobar con un comando no se comprueba "a ojo". Cada fase valida con `validate-setup.py` (`--context`, `--feature`, `--plan`, `--edges`, `--bdd-results`, `--quality`, `--docs`, `--report`) y los artefactos que genera o consume están en `artifacts.md`. Un comando que falla detiene la fase.
+
+---
+
+## 6. Cuando algo falla
+
+1. Leé el mensaje completo del error; no asumas la causa.
+2. Ubicá la fase donde está el origen (puede ser una anterior): el diagnóstico de cada fase dice a cuál volver.
+3. Corregí en esa fase y repetí desde sus validaciones, no solo el paso que falló.
+4. Tras **2 intentos** fallidos, informá al usuario y no sigas por tu cuenta.
+
+Un checklist de salida incompleto impide cerrar la fase. Un ítem no se marca sin haberlo verificado.
+
+---
+
+## 7. Cierre y retorno
+
+Al terminar, la fase cierra su tracking, informa **una línea** de resultado y **devuelve el control al orquestador** (`skill.md`). La fase no decide cuál es la siguiente: eso lo resuelve el orquestador según `phases` del contexto.
+
+---
+
+**Referenciado por:** `skill.md` y todos los archivos de fase.
