@@ -59,7 +59,7 @@ El código de producción lo ubica el perfil (`component_structure`) y lo lista 
 ## Detalle de los artefactos
 
 ### `{US_ID}-context.md`
-Encabezado YAML plano (lo valida `--context`): `us_id`, `us_title`, `us_points`, `us_priority`, `us_file`, `hu_source`, `hu_type`, `bdd`, `phases` (lista de fases a ejecutar; el orquestador salta las demás), `profile`, `architecture_pattern`, `architecture_doc`, `architecture_match`, `project_context`, `codeguard` (la puerta de calidad usa CodeGuard) y `thresholds` (siempre `pyproject.toml`). Después del encabezado, notas de las decisiones.
+Encabezado YAML plano (lo valida `--context`): `us_id`, `us_title`, `us_points`, `us_priority`, `us_file`, `hu_source`, `hu_type`, `bdd`, `phases` (lista de fases a ejecutar; el orquestador salta las demás), `profile`, `architecture_pattern`, `architecture_doc`, `architecture_match`, `project_context` y `codeguard` (la puerta de calidad usa CodeGuard). Después del encabezado, notas de las decisiones.
 
 ### `{US_ID}-plan.md`
 Tareas `- [ ] T{n} — Nombre (tipo)`, un checkbox por componente. Cada tarea declara `Cubre: ACn` y `Contrato:` (firmas públicas, o `ninguno — motivo`), con sus archivos como subitems. La Fase 3 marca las tareas; el plan no se modifica después (el estado final está en los checkboxes).

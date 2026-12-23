@@ -36,7 +36,7 @@ python .claude/tracking/tracker_cli.py start-phase 4 "Tests Unitarios"
 
 Leé:
 
-1. `docs/plans/{US_ID}-context.md`: `profile`, `thresholds`.
+1. `docs/plans/{US_ID}-context.md`: `profile`.
 2. El perfil `.claude/skills/implement-us/customizations/{profile}.json`: `test_framework_config` (estructura, markers, fixtures; en perfiles BC-first también `unit_coverage_scope` y `trivial_pieces`) y `component_structure` para las rutas de tests.
 3. `docs/plans/{US_ID}-test-design.md`: los casos de caja negra diseñados en la Fase 3.
 4. `pyproject.toml`: `[tool.coverage.report]` → `fail_under` (umbral del proyecto) y `[tool.coverage.run]` → `branch`. Si `branch` no está en `true`, **no avances**: la medición de ramas es obligatoria. Preguntale al usuario si lo agregás.

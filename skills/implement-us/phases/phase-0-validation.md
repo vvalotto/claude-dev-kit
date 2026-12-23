@@ -322,7 +322,6 @@ architecture_doc: "{ruta | none}"
 architecture_match: {true | false | unknown}
 project_context: {true | false}
 codeguard: {true | false}
-thresholds: "pyproject.toml"
 ---
 
 # Contexto de Ejecución — {US_ID}
@@ -336,7 +335,7 @@ thresholds: "pyproject.toml"
 Reglas:
 
 - `phases` es la lista **final** de fases a ejecutar. Sin BDD se omiten la 1 y la 6: `[0, 2, 3, 4, 5, 7, 8, 9]`.
-- `thresholds` es un **puntero**, no una copia: las fases leen los umbrales de `pyproject.toml`. Así hay una sola fuente.
+- El contexto **no guarda umbrales**: las fases los leen de `pyproject.toml`, que es la única fuente.
 - Las rutas de los artefactos no se copian acá: se leen de `.claude/skills/implement-us/artifacts.md`, que es la fuente de verdad.
 
 ---

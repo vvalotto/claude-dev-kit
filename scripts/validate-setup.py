@@ -515,7 +515,6 @@ CONTEXT_REQUIRED_KEYS = {
     "architecture_match": (bool, str),
     "project_context": bool,
     "codeguard": bool,
-    "thresholds": str,
 }
 
 PROFILES_DIR = Path(".claude") / "skills" / "implement-us" / "customizations"

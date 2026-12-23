@@ -76,7 +76,7 @@ Los perfiles bundleados son referencia: no se editan. Para adaptarlos a tu proye
 
 ## Contexto de la US
 
-`docs/plans/{US_ID}-context.md` guarda lo decidido en la Fase 0, en un encabezado YAML: `profile`, `architecture_pattern`, `architecture_doc`, `bdd` y `phases` (lista final de fases a ejecutar), `codeguard` y `thresholds` (siempre `pyproject.toml`). Se valida con `validate-setup.py --context {US_ID}`.
+`docs/plans/{US_ID}-context.md` guarda lo decidido en la Fase 0, en un encabezado YAML: `profile`, `architecture_pattern`, `architecture_doc`, `bdd` y `phases` (lista final de fases a ejecutar), y `codeguard`. Se valida con `validate-setup.py --context {US_ID}`.
 
 ---
 
