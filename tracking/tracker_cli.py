@@ -103,7 +103,7 @@ def cmd_start_task(args: argparse.Namespace) -> None:
     """Inicia una tarea dentro de la fase activa."""
     us_id = args.us_id or _find_active_us_id()
     tracker = TimeTracker.load(us_id)
-    tracker.start_task(args.task_id, args.task_name, args.task_type, args.estimated_minutes)
+    tracker.start_task(args.task_id, args.task_name, args.task_type)
     print(f"▶️  Tarea iniciada: {args.task_id} — {args.task_name} [{us_id}]")
 
 
@@ -198,7 +198,6 @@ def build_parser() -> argparse.ArgumentParser:
     p_st.add_argument("task_id", help="ID de la tarea (ej: task_001)")
     p_st.add_argument("task_name", help="Nombre de la tarea")
     p_st.add_argument("task_type", help="Tipo (dominio, infra, test, etc.)")
-    p_st.add_argument("estimated_minutes", type=float, nargs="?", default=0.0, help="Estimación en minutos (opcional, default 0; el skill no usa estimaciones)")
     p_st.add_argument("--us-id", dest="us_id", default=None, help="us_id explícito (opcional)")
     p_st.set_defaults(func=cmd_start_task)
 

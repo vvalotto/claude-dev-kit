@@ -100,7 +100,7 @@ def cmd_start_task(args: argparse.Namespace) -> None:
         print("ERROR: No hay fase activa.", file=sys.stderr)
         sys.exit(1)
     task_id = f"task_{len(tracker.current_phase.tasks) + 1:03d}"
-    tracker.start_task(task_id, args.name, "generic", 0)
+    tracker.start_task(task_id, args.name, "generic")
     print(f"▶  Tarea iniciada: {args.name}")
 
 

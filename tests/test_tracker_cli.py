@@ -182,14 +182,14 @@ class TestCmdTask:
 
     def test_start_task_adds_task(self, active_tracker, parser):
         cmd_start_phase(parser.parse_args(["start-phase", "3", "Implementación"]))
-        cmd_start_task(parser.parse_args(["start-task", "t001", "Crear aggregate", "dominio", "20"]))
+        cmd_start_task(parser.parse_args(["start-task", "t001", "Crear aggregate", "dominio"]))
         loaded = TimeTracker.load("US-1.0.0")
         assert len(loaded.phases[0].tasks) == 1
         assert loaded.phases[0].tasks[0].task_id == "t001"
 
     def test_end_task_completes_task(self, active_tracker, parser):
         cmd_start_phase(parser.parse_args(["start-phase", "3", "Implementación"]))
-        cmd_start_task(parser.parse_args(["start-task", "t001", "Crear aggregate", "dominio", "20"]))
+        cmd_start_task(parser.parse_args(["start-task", "t001", "Crear aggregate", "dominio"]))
         cmd_end_task(parser.parse_args(["end-task", "t001", "src/domain/aggregate.py"]))
         loaded = TimeTracker.load("US-1.0.0")
         assert loaded.phases[0].tasks[0].status == "completed"
@@ -197,7 +197,7 @@ class TestCmdTask:
 
     def test_end_task_without_file(self, active_tracker, parser):
         cmd_start_phase(parser.parse_args(["start-phase", "3", "Implementación"]))
-        cmd_start_task(parser.parse_args(["start-task", "t001", "Tarea", "test", "5"]))
+        cmd_start_task(parser.parse_args(["start-task", "t001", "Tarea", "test"]))
         cmd_end_task(parser.parse_args(["end-task", "t001"]))
         loaded = TimeTracker.load("US-1.0.0")
         assert loaded.phases[0].tasks[0].file_created is None
@@ -271,7 +271,7 @@ class TestFullCycle:
         """Ciclo completo: init → start-phase → start-task → end-task → end-phase → end."""
         cmd_init(parser.parse_args(["init", "US-9.9.9", "Ciclo completo", "5", "prod"]))
         cmd_start_phase(parser.parse_args(["start-phase", "0", "Validación", "--us-id", "US-9.9.9"]))
-        cmd_start_task(parser.parse_args(["start-task", "t001", "Tarea A", "dominio", "10", "--us-id", "US-9.9.9"]))
+        cmd_start_task(parser.parse_args(["start-task", "t001", "Tarea A", "dominio", "--us-id", "US-9.9.9"]))
         cmd_end_task(parser.parse_args(["end-task", "t001", "--us-id", "US-9.9.9"]))
         cmd_end_phase(parser.parse_args(["end-phase", "0", "--us-id", "US-9.9.9"]))
         cmd_end(parser.parse_args(["end", "US-9.9.9"]))
@@ -283,20 +283,33 @@ class TestFullCycle:
         assert loaded.phases[0].tasks[0].status == "completed"
 
 
-class TestStartTaskEstimatedMinutesOptional:
-    """estimated_minutes es opcional: el skill registra solo tiempo real."""
+class TestStartTaskSinEstimacion:
+    """El skill registra solo tiempo real: start-task no recibe estimación."""
 
-    def test_parser_default_zero(self, parser):
+    def test_parser_no_define_estimacion(self, parser):
         args = parser.parse_args(["start-task", "t001", "Tarea", "dominio"])
-        assert args.estimated_minutes == 0.0
+        assert not hasattr(args, "estimated_minutes")
 
-    def test_parser_acepta_valor_explicito(self, parser):
-        args = parser.parse_args(["start-task", "t001", "Tarea", "dominio", "20"])
-        assert args.estimated_minutes == 20.0
+    def test_estimacion_posicional_ya_no_se_acepta(self, parser):
+        with pytest.raises(SystemExit):
+            parser.parse_args(["start-task", "t001", "Tarea", "dominio", "20"])
 
-    def test_start_task_sin_estimacion(self, parser, active_tracker):
-        cmd_init(parser.parse_args(["init", "US-2.0.0", "Otra historia", "2", "prod"]))
-        cmd_start_phase(parser.parse_args(["start-phase", "3", "Implementación", "--us-id", "US-2.0.0"]))
-        cmd_start_task(parser.parse_args(["start-task", "t001", "Tarea", "dominio", "--us-id", "US-2.0.0"]))
-        tracker = TimeTracker.load("US-2.0.0")
-        assert tracker.current_task.estimated_minutes == 0.0
+    def test_el_json_no_guarda_estimaciones(self, parser, active_tracker):
+        cmd_start_phase(parser.parse_args(["start-phase", "3", "Implementación"]))
+        cmd_start_task(parser.parse_args(["start-task", "t001", "Tarea", "dominio"]))
+        text = active_tracker.storage_path.read_text(encoding="utf-8")
+        assert "estimated" not in text and "variance" not in text
+
+    def test_carga_un_json_viejo_con_estimaciones(self, tmp_path, monkeypatch):
+        import json
+        monkeypatch.chdir(tmp_path)
+        tracker = TimeTracker("US-OLD", "Vieja", 1, "prod")
+        tracker.start_tracking()
+        tracker.start_phase(3, "Implementación")
+        tracker.start_task("t1", "Tarea", "dominio")
+        data = json.loads(tracker.storage_path.read_text(encoding="utf-8"))
+        data["phases"][0]["tasks"][0]["estimated_minutes"] = 20
+        data["phases"][0]["tasks"][0]["variance_minutes"] = 1.5
+        tracker.storage_path.write_text(json.dumps(data), encoding="utf-8")
+        loaded = TimeTracker.load("US-OLD")
+        assert loaded.phases[0].tasks[0].task_id == "t1"

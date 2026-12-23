@@ -43,32 +43,12 @@ def tracker_with_phase(started_tracker):
 
 class TestTask:
     def test_task_actual_minutes(self):
-        task = Task("t1", "Nombre", "tipo", 10.0, elapsed_seconds=120)
+        task = Task("t1", "Nombre", "tipo", elapsed_seconds=120)
         assert task.actual_minutes == 2.0
 
     def test_task_actual_minutes_zero(self):
-        task = Task("t1", "Nombre", "tipo", 10.0, elapsed_seconds=0)
+        task = Task("t1", "Nombre", "tipo", elapsed_seconds=0)
         assert task.actual_minutes == 0.0
-
-    def test_task_variance_minutes_positive(self):
-        # actual=10min, estimated=8min → varianza=+2min
-        task = Task("t1", "Nombre", "tipo", 8.0, elapsed_seconds=600)
-        assert task.variance_minutes == pytest.approx(2.0)
-
-    def test_task_variance_minutes_negative(self):
-        # actual=5min, estimated=8min → varianza=-3min
-        task = Task("t1", "Nombre", "tipo", 8.0, elapsed_seconds=300)
-        assert task.variance_minutes == pytest.approx(-3.0)
-
-    def test_task_variance_percent(self):
-        # actual=10min, estimated=8min → varianza%=25%
-        task = Task("t1", "Nombre", "tipo", 8.0, elapsed_seconds=600)
-        assert task.variance_percent == pytest.approx(25.0)
-
-    def test_task_variance_percent_zero_estimated(self):
-        # No división por cero cuando estimated=0
-        task = Task("t1", "Nombre", "tipo", 0.0, elapsed_seconds=120)
-        assert task.variance_percent == 0.0
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -234,30 +214,30 @@ class TestTimeTrackerPhases:
 
 class TestTimeTrackerTasks:
     def test_start_task_creates_task(self, tracker_with_phase):
-        tracker_with_phase.start_task("t1", "Tarea 1", "modelo", 5.0)
+        tracker_with_phase.start_task("t1", "Tarea 1", "modelo")
         assert len(tracker_with_phase.current_phase.tasks) == 1
 
     def test_start_task_sets_current(self, tracker_with_phase):
-        tracker_with_phase.start_task("t1", "Tarea 1", "modelo", 5.0)
+        tracker_with_phase.start_task("t1", "Tarea 1", "modelo")
         assert tracker_with_phase.current_task is not None
         assert tracker_with_phase.current_task.task_id == "t1"
 
     def test_start_task_no_phase_raises(self, started_tracker):
         with pytest.raises(ValueError, match="No hay fase activa"):
-            started_tracker.start_task("t1", "Tarea 1", "modelo", 5.0)
+            started_tracker.start_task("t1", "Tarea 1", "modelo")
 
     def test_end_task_completes_task(self, tracker_with_phase):
-        tracker_with_phase.start_task("t1", "Tarea 1", "modelo", 5.0)
+        tracker_with_phase.start_task("t1", "Tarea 1", "modelo")
         tracker_with_phase.end_task("t1")
         assert tracker_with_phase.current_phase.tasks[0].status == "completed"
 
     def test_end_task_with_file_created(self, tracker_with_phase):
-        tracker_with_phase.start_task("t1", "Tarea 1", "modelo", 5.0)
+        tracker_with_phase.start_task("t1", "Tarea 1", "modelo")
         tracker_with_phase.end_task("t1", file_created="app/modelo.py")
         assert tracker_with_phase.current_phase.tasks[0].file_created == "app/modelo.py"
 
     def test_end_task_clears_current(self, tracker_with_phase):
-        tracker_with_phase.start_task("t1", "Tarea 1", "modelo", 5.0)
+        tracker_with_phase.start_task("t1", "Tarea 1", "modelo")
         tracker_with_phase.end_task("t1")
         assert tracker_with_phase.current_task is None
 
@@ -322,7 +302,7 @@ class TestTimeTrackerStatus:
         assert status["status"] == "paused"
 
     def test_get_status_with_tasks(self, tracker_with_phase):
-        tracker_with_phase.start_task("t1", "Tarea 1", "modelo", 5.0)
+        tracker_with_phase.start_task("t1", "Tarea 1", "modelo")
         tracker_with_phase.end_task("t1")
         status = tracker_with_phase.get_status()
         assert status["completed_tasks"] == 1
@@ -335,7 +315,7 @@ class TestTimeTrackerStatus:
 
 class TestTimeTrackerPersistence:
     def test_to_dict_complete_structure(self, tracker_with_phase):
-        tracker_with_phase.start_task("t1", "Tarea 1", "modelo", 5.0)
+        tracker_with_phase.start_task("t1", "Tarea 1", "modelo")
         tracker_with_phase.end_task("t1")
         tracker_with_phase.end_phase(0)
         tracker_with_phase.end_tracking()
@@ -355,7 +335,7 @@ class TestTimeTrackerPersistence:
 
     def test_save_and_load_roundtrip(self, tracker_with_phase):
         """El JSON guardado es válido y parseable."""
-        tracker_with_phase.start_task("t1", "Tarea 1", "modelo", 5.0)
+        tracker_with_phase.start_task("t1", "Tarea 1", "modelo")
         tracker_with_phase.end_task("t1")
         tracker_with_phase.end_phase(0)
         tracker_with_phase.end_tracking()

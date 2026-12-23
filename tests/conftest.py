@@ -139,12 +139,10 @@ def sample_tracking_data() -> dict:
                         "task_id": "task_001",
                         "task_name": "Revisar contexto",
                         "task_type": "análisis",
-                        "estimated_minutes": 2.0,
                         "started_at": started.isoformat(),
                         "completed_at": (started + timedelta(minutes=2)).isoformat(),
                         "elapsed_seconds": 120,
                         "actual_minutes": 2.0,
-                        "variance_minutes": 0.0,
                         "file_created": None,
                         "status": "completed",
                     }
@@ -166,9 +164,6 @@ def sample_tracking_data() -> dict:
             "total_tasks": 1,
             "completed_tasks": 1,
             "total_phases": 1,
-            "estimated_total_minutes": 2.0,
             "actual_total_minutes": 2.0,
-            "variance_minutes": 0.0,
-            "variance_percent": 0.0,
         },
     }
