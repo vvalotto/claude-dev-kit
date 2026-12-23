@@ -49,32 +49,6 @@
         "pytest-cov": ">=4.0.0",
         "pytest-bdd": ">=6.0.0"
       }
-    },
-    "base_class": {
-      "default": "ModeloBase",
-      "description": "Clase base para modelos MVC",
-      "by_component": {
-        "model": "ModeloBase si el proyecto la define; si no, dataclass(frozen=True) sin base (ver guides/pyqt-mvc.md)",
-        "view": "QWidget",
-        "controller": "object",
-        "factory": "object",
-        "coordinator": "QObject (para signals/slots)"
-      }
-    },
-    "domain_context": {
-      "default": "presentacion",
-      "description": "Capa de presentación siguiendo arquitectura en capas",
-      "layers": ["presentacion", "dominio", "infraestructura"],
-      "current_layer": "presentacion"
-    },
-    "project_root": {
-      "default": "app/",
-      "description": "Raíz del proyecto PyQt (directorio app/)",
-      "structure": {
-        "presentation": "app/presentacion/",
-        "domain": "app/dominio/",
-        "infrastructure": "app/infraestructura/"
-      }
     }
   },
 
@@ -270,17 +244,7 @@
     }
   },
 
-  "_comment_documentation": "Paths de documentación para PyQt",
 
-  "documentation_config": {
-    "plan_path": "docs/plans/",
-    "report_path": "docs/reports/",
-    "adr_path": "docs/architecture/decisions/",
-    "ui_mockups_path": "docs/ui/mockups/",
-    "format": "markdown",
-    "include_diagrams": true,
-    "diagram_tools": ["mermaid", "plantuml"]
-  },
 
   "_comment_examples": "Referencia de estilo: no se apunta a archivos concretos (no existen en otros proyectos)",
 

@@ -86,44 +86,6 @@
         "recommendation": "Usar Jest o Vitest para tests de JS si hay mucha lógica frontend"
       }
     },
-    "base_class": {
-      "default": "Flask",
-      "description": "Clase base según el tipo de componente",
-      "by_component": {
-        "app": "Flask (application factory)",
-        "form": "FlaskForm (Flask-WTF)",
-        "blueprint": "Blueprint (organización modular)",
-        "api_client": "object (sin base class específica)",
-        "config": "object (Flask config objects)"
-      },
-      "imports": {
-        "flask": "from flask import Flask, Blueprint, render_template, request",
-        "wtf": "from flask_wtf import FlaskForm",
-        "bootstrap": "from flask_bootstrap import Bootstrap"
-      }
-    },
-    "domain_context": {
-      "default": "webapp",
-      "description": "Contexto de dominio para Flask webapps",
-      "contexts": {
-        "webapp": "Aplicación web fullstack (no API)",
-        "frontend": "Capa de presentación (templates, static)",
-        "backend_proxy": "BFF - proxy a API backend"
-      },
-      "current_layer": "webapp"
-    },
-    "project_root": {
-      "default": "webapp/",
-      "description": "Raíz del proyecto Flask webapp",
-      "structure": {
-        "webapp": "webapp/ (código Python)",
-        "templates": "webapp/templates/ (Jinja2)",
-        "static": "webapp/static/ (CSS, JS, images)",
-        "config": "webapp/config.py",
-        "main": "webapp/__init__.py (application factory)",
-        "tests": "tests/ (root level)"
-      }
-    },
     "async_support": {
       "default": false,
       "description": "Flask webapp es sync por defecto (usa threading, no async/await)",
@@ -954,7 +916,6 @@
     }
   },
 
-  "_comment_documentation": "Documentación recomendada para Flask webapps",
 
   "documentation": {
     "readme": {

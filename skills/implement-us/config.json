@@ -59,39 +59,6 @@
         "generic": "pytest"
       }
     },
-    "base_class": {
-      "default": "object",
-      "description": "Clase base para componentes del proyecto",
-      "examples": {
-        "pyqt": "QWidget, ModeloBase",
-        "fastapi": "BaseModel, BaseService",
-        "flask-rest": "Resource, BaseService",
-        "flask-webapp": "MethodView, BaseService",
-        "generic": "object"
-      }
-    },
-    "domain_context": {
-      "default": "application",
-      "description": "Contexto de dominio del proyecto",
-      "examples": {
-        "pyqt": "presentacion, dominio",
-        "fastapi": "api, domain",
-        "flask-rest": "blueprints, services",
-        "flask-webapp": "views, templates",
-        "generic": "domain"
-      }
-    },
-    "project_root": {
-      "default": ".",
-      "description": "Raíz del proyecto relativa al working directory",
-      "examples": {
-        "pyqt": "app/",
-        "fastapi": "src/",
-        "flask-rest": "app/",
-        "flask-webapp": "app/",
-        "generic": "."
-      }
-    },
     "product": {
       "default": "main",
       "description": "Nombre del producto o módulo principal",
@@ -161,24 +128,5 @@
     "feature_template": "templates/bdd/scenario.feature",
     "steps_template": "templates/bdd/steps.py",
     "language": "keywords en inglés (Given/When/Then), texto en español, sin `# language:`"
-  },
-
-  "_comment_documentation": "Configuración de documentación generada",
-
-  "documentation_config": {
-    "plan_path": "docs/plans/",
-    "report_path": "docs/reports/",
-    "adr_path": "docs/architecture/decisions/",
-    "format": "markdown",
-    "include_diagrams": false
-  },
-
-  "_comment_git": "Configuración de integración con Git",
-
-  "git_config": {
-    "auto_commit": false,
-    "commit_message_template": "feat({product}): {us_id} - {us_title}",
-    "branch_naming": "feature/{us_id}-{us_slug}",
-    "auto_push": false
   }
 }

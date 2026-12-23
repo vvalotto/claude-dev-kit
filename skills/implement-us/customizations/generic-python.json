@@ -37,12 +37,6 @@
       "description": "Tipo de componente genérico a implementar",
       "available": ["Module", "Class", "Function", "Package", "Service", "Utility"],
       "examples": "DataProcessor, ConfigManager, LoggerService, FileUtils"
-    },
-    "domain_context": {
-      "default": "core",
-      "description": "Contexto de dominio genérico",
-      "alternatives": ["core", "domain", "lib", "utils", "services"],
-      "recommended": "Depende del tipo de proyecto"
     }
   },
 
@@ -243,25 +237,7 @@
     }
   },
 
-  "_comment_documentation": "Configuración de documentación",
 
-  "documentation_config": {
-    "plan_path": "docs/plans/",
-    "report_path": "docs/reports/",
-    "adr_path": "docs/decisions/",
-    "api_docs_path": "docs/api/",
-    "format": "markdown",
-    "include_diagrams": false,
-    "readme": {
-      "required_sections": [
-        "Installation",
-        "Usage",
-        "API Reference",
-        "Contributing",
-        "License"
-      ]
-    }
-  },
 
   "_comment_packaging": "Configuración para empaquetado Python",
 
@@ -278,14 +254,7 @@
     "classifiers": "PyPI classifiers para mejor descubrimiento"
   },
 
-  "_comment_git": "Configuración Git estándar",
 
-  "git_config": {
-    "auto_commit": false,
-    "commit_message_template": "feat: {description}",
-    "branch_naming": "feature/{feature-name}",
-    "auto_push": false
-  },
 
   "_comment_ci_cd": "Sugerencias para CI/CD",
 

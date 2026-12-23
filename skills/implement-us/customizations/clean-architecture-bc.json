@@ -63,10 +63,6 @@
     "test_framework": {
       "default": "pytest + httpx",
       "plugins": ["pytest-asyncio", "httpx", "pytest-cov", "pytest-bdd"]
-    },
-    "project_root": {
-      "default": "src/",
-      "description": "Raíz del código fuente — organizado por BC"
     }
   },
 

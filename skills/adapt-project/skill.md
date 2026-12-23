@@ -84,7 +84,7 @@ Nombre: `{slug}-custom`, con el slug del proyecto en kebab-case. **Nunca edites 
 Copiá el perfil base a `.claude/skills/implement-us/customizations/{slug}-custom.json` y adaptalo a lo relevado:
 
 - `profile_metadata`: `name` = `{slug}-custom` (debe coincidir con el archivo), `display_name`, `description` del proyecto real, `based_on` = perfil base.
-- `variables`: `architecture_pattern.default`, `component_type`, `component_path` y `project_root` con las rutas reales.
+- `variables`: `architecture_pattern.default`, `component_type` y `component_path` con las rutas reales.
 - `component_structure`: `base_path`, archivos por componente y `test_files` según la estructura real.
 - `test_framework_config`: `runner`, `fixtures_path`, `test_structure`, `markers` (formato `"nombre": "descripción"`) y plugins, según lo relevado en tests.
 - `quality_gates`: solo valores **sugeridos**, tomados de lo que el proyecto ya configure (`.pylintrc`, `pyproject.toml`). Si no hay nada, dejá los del perfil base.

@@ -52,33 +52,6 @@
         "pytest-cov": ">=4.0.0",
         "pytest-bdd": ">=6.0.0"
       }
-    },
-    "base_class": {
-      "default": "BaseModel",
-      "description": "Clase base para componentes según la capa",
-      "by_component": {
-        "schema": "pydantic.BaseModel (validación de datos)",
-        "model": "sqlalchemy.DeclarativeBase (ORM)",
-        "service": "BaseService si el proyecto la define; si no, clase plana (lógica de negocio)",
-        "repository": "BaseRepository si el proyecto la define; si no, clase plana (CRUD)",
-        "router": "fastapi.APIRouter"
-      }
-    },
-    "domain_context": {
-      "default": "api",
-      "description": "Contexto de dominio para APIs REST",
-      "contexts": ["api", "domain", "infrastructure"],
-      "current_layer": "api"
-    },
-    "project_root": {
-      "default": "app/",
-      "description": "Raíz del proyecto FastAPI (directorio app/)",
-      "structure": {
-        "api": "app/api/",
-        "core": "app/core/",
-        "models": "app/models/",
-        "db": "app/db/"
-      }
     }
   },
 
@@ -445,23 +418,7 @@
     "example_endpoint": "@router.get('/me', response_model=UserResponse)\nasync def get_current_user_info(user: User = Depends(get_current_user))"
   },
 
-  "_comment_documentation": "Configuración de documentación para APIs",
 
-  "documentation_config": {
-    "plan_path": "docs/plans/",
-    "report_path": "docs/reports/",
-    "adr_path": "docs/architecture/decisions/",
-    "api_docs_path": "docs/api/",
-    "format": "markdown",
-    "include_diagrams": true,
-    "diagram_tools": ["mermaid", "openapi"],
-    "openapi": {
-      "enabled": true,
-      "url": "/docs (Swagger UI)",
-      "redoc_url": "/redoc (ReDoc)",
-      "openapi_url": "/openapi.json"
-    }
-  },
 
   "_comment_project_specific": "Configuración específica del proyecto FastAPI",
 

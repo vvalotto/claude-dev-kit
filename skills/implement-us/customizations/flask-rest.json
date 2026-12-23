@@ -85,42 +85,6 @@
         "context": "with app.test_request_context(): ..."
       }
     },
-    "base_class": {
-      "default": "ABC",
-      "description": "Clase base según el tipo de componente",
-      "by_component": {
-        "repository": "abc.ABC (interfaces abstractas)",
-        "model": "dataclass o class (domain models)",
-        "service": "object (services sin base class)",
-        "mapper": "object (mappers sin base class)",
-        "config": "object (Flask config objects)"
-      },
-      "imports": {
-        "abc": "from abc import ABC, abstractmethod",
-        "dataclass": "from dataclasses import dataclass"
-      }
-    },
-    "domain_context": {
-      "default": "servicios",
-      "description": "Contexto de dominio para APIs REST Flask",
-      "contexts": {
-        "servicios": "API/Presentation layer (Flask blueprints)",
-        "general": "Domain/Business layer",
-        "datos": "Data/Infrastructure layer"
-      },
-      "current_layer": "servicios"
-    },
-    "project_root": {
-      "default": "app/",
-      "description": "Raíz del proyecto Flask (directorio app/)",
-      "structure": {
-        "servicios": "app/servicios/",
-        "general": "app/general/",
-        "datos": "app/datos/",
-        "config": "config.py (root level)",
-        "main": "app/__init__.py (application factory)"
-      }
-    },
     "async_support": {
       "default": false,
       "description": "Flask es sync por defecto (usa threading, no async/await)",
@@ -841,7 +805,6 @@
     }
   },
 
-  "_comment_documentation": "Documentación recomendada para Flask REST APIs",
 
   "documentation": {
     "openapi_swagger": {
