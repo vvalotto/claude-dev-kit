@@ -130,6 +130,9 @@ def cmd_status(args: argparse.Namespace) -> None:
     if status.get("current_task"):
         print(f"   Tarea:    {status['current_task']}")
 
+    completadas = sorted({p.phase_number for p in tracker.phases if p.status == "completed"})
+    print(f"   Fases completadas: {' '.join(map(str, completadas)) if completadas else '-'}")
+
     elapsed_min = status.get("elapsed_seconds", 0) // 60
     effective_min = status.get("effective_seconds", 0) // 60
     print(f"   Elapsed:  {elapsed_min} min  (efectivo: {effective_min} min)")

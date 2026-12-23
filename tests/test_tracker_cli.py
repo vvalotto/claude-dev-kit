@@ -219,6 +219,18 @@ class TestCmdStatus:
         out = capsys.readouterr().out
         assert "min" in out
 
+    def test_status_lista_fases_completadas(self, active_tracker, parser, capsys):
+        active_tracker.start_phase(0, "Fase 0")
+        active_tracker.end_phase(0)
+        active_tracker.start_phase(2, "Fase 2")
+        active_tracker.end_phase(2)
+        cmd_status(parser.parse_args(["status"]))
+        assert "Fases completadas: 0 2" in capsys.readouterr().out
+
+    def test_status_sin_fases_completadas(self, active_tracker, parser, capsys):
+        cmd_status(parser.parse_args(["status"]))
+        assert "Fases completadas: -" in capsys.readouterr().out
+
     def test_status_shows_current_phase(self, active_tracker, parser, capsys):
         cmd_start_phase(parser.parse_args(["start-phase", "0", "Validación"]))
         cmd_status(parser.parse_args(["status"]))
