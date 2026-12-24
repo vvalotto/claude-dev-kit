@@ -9,7 +9,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/spec/v2.0.0
 
 ### Agregado
 
-- Colección de divulgación en `docs/divulgacion/pdf/`: once PDFs que explican el método, sus fases y sus perfiles.
+- Colección de divulgación en `docs/divulgacion/pdf/`: doce PDFs que explican el método, sus fases, sus perfiles y sus artefactos.
 
 ### Corregido
 
