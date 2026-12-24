@@ -39,7 +39,7 @@ El código de producción lo ubica el perfil (`component_structure`) y lo lista 
 | Contexto de proyecto (opcional) | `docs/plans/PROJECT-CONTEXT.md` | `/adapt-project` (una vez) | Fase 0 | — |
 | HU externa | `docs/plans/{US_ID}-us.md` | Fase 0 | Fases 1, 2 | `--context` (`us_file` existe) |
 | Contexto de la US | `docs/plans/{US_ID}-context.md` | Fase 0 | Fases 1–9 | `--context {US_ID}` |
-| Feature BDD | `tests/features/{US_ID}-{slug}.feature` | Fase 1 | Fases 6, 9 | `--feature {US_ID} --criteria {M}` |
+| Feature BDD | `tests/features/{US_ID}-{slug}.feature` | Fase 1 | Fases 2, 6, 9 | `--feature {US_ID} --criteria {M}` |
 | Plan | `docs/plans/{US_ID}-plan.md` | Fase 2 | Fases 3–9 | `--plan {US_ID} --criteria {M}` (`--complete` desde la Fase 3) |
 | Diseño de tests | `docs/plans/{US_ID}-test-design.md` | Fases 1, 3, 4, 5 | Fases 4, 5, 6, 9 | `--edges {US_ID} --check` (sección Integración) |
 | Código de producción | según el perfil | Fase 3 | Fases 4–9 | `--plan {US_ID} --complete` |
