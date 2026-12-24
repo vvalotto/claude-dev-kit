@@ -1,31 +1,25 @@
 """ApiRouter del BC Reservas.
 
-Solo importa application/ — nunca domain/ directamente. Traduce el
+Solo importa application/: ni domain/ ni infrastructure/. Traduce el
 request HTTP a Command/Query y el resultado de vuelta a response HTTP.
+Los handlers llegan armados desde src/bootstrap.py.
 """
 
 from datetime import date, time
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict
 
 from reservas.application.commands.crear_reserva_handler import (
     CrearReservaComando,
     CrearReservaHandler,
+    ReservaSolapadaError,
 )
 from reservas.application.queries.obtener_reserva_handler import (
     ObtenerReservaHandler,
     ObtenerReservaQuery,
+    ReservaNoEncontradaError,
 )
-from reservas.domain.errors import ReservaSolapadaError
-from reservas.infrastructure.repositories.reserva_repository_memoria import (
-    ReservaRepositoryMemoria,
-)
-
-router = APIRouter(prefix="/reservas", tags=["reservas"])
-
-_repository = ReservaRepositoryMemoria()
 
 
 class CrearReservaRequest(BaseModel):
@@ -41,6 +35,8 @@ class CrearReservaRequest(BaseModel):
 class ReservaResponse(BaseModel):
     """Respuesta con los datos de una reserva."""
 
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     recurso_id: str
     fecha: date
@@ -50,50 +46,30 @@ class ReservaResponse(BaseModel):
     estado: str
 
 
-def get_repository() -> ReservaRepositoryMemoria:
-    """Provee la instancia del repositorio (override-able en tests vía dependency_overrides)."""
-    return _repository
+def crear_router(crear: CrearReservaHandler, obtener: ObtenerReservaHandler) -> APIRouter:
+    """Arma las rutas de reservas con los casos de uso recibidos."""
+    router = APIRouter(prefix="/reservas", tags=["reservas"])
 
+    @router.post("/", response_model=dict, status_code=201)
+    def crear_reserva(request: CrearReservaRequest) -> dict:
+        """Crea una nueva reserva."""
+        try:
+            reserva_id = crear.handle(CrearReservaComando(**request.model_dump()))
+        except ReservaSolapadaError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
 
-RepositoryDep = Annotated[ReservaRepositoryMemoria, Depends(get_repository)]
+        return {"id": reserva_id}
 
+    @router.get("/{reserva_id}", response_model=ReservaResponse)
+    def obtener_reserva(reserva_id: str) -> ReservaResponse:
+        """Obtiene una reserva por id."""
+        try:
+            dto = obtener.handle(ObtenerReservaQuery(reserva_id=reserva_id))
+        except ReservaNoEncontradaError as error:
+            raise HTTPException(status_code=404, detail=str(error)) from error
 
-@router.post("/", response_model=dict, status_code=201)
-def crear_reserva(request: CrearReservaRequest, repository: RepositoryDep) -> dict:
-    """Crea una nueva reserva."""
-    handler = CrearReservaHandler(repository)
-    comando = CrearReservaComando(
-        recurso_id=request.recurso_id,
-        fecha=request.fecha,
-        hora_inicio=request.hora_inicio,
-        hora_fin=request.hora_fin,
-        cliente_nombre=request.cliente_nombre,
-    )
-    try:
-        reserva_id = handler.handle(comando)
-    except ReservaSolapadaError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        return ReservaResponse.model_validate(dto)
 
-    return {"id": reserva_id}
-
-
-@router.get("/{reserva_id}", response_model=ReservaResponse)
-def obtener_reserva(reserva_id: str, repository: RepositoryDep) -> ReservaResponse:
-    """Obtiene una reserva por id."""
-    handler = ObtenerReservaHandler(repository)
-    dto = handler.handle(ObtenerReservaQuery(reserva_id=reserva_id))
-
-    if dto is None:
-        raise HTTPException(status_code=404, detail="Reserva no encontrada")
-
-    return ReservaResponse(
-        id=dto.id,
-        recurso_id=dto.recurso_id,
-        fecha=dto.fecha,
-        hora_inicio=dto.hora_inicio,
-        hora_fin=dto.hora_fin,
-        cliente_nombre=dto.cliente_nombre,
-        estado=dto.estado.value,
-    )
+    return router

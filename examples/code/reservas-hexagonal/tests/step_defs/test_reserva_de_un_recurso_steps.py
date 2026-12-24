@@ -1,20 +1,14 @@
 """Step definitions para el feature Reserva de un recurso (US-070)."""
 
-import os
 from datetime import date, timedelta
 
 import pytest
 from pytest_bdd import scenarios, given, when, then, parsers
 from fastapi.testclient import TestClient
 
-from main import app
-from reservas.api.router import get_repository
-from reservas.infrastructure.repositories.reserva_repository_memoria import (
-    ReservaRepositoryMemoria,
-)
+from bootstrap import crear_app
 
-FEATURE_FILE = os.path.join(os.path.dirname(__file__), "..", "reservas.feature")
-scenarios(FEATURE_FILE)
+scenarios("US-070-reserva-de-un-recurso.feature")
 
 _FECHAS_RELATIVAS = {
     "hoy": lambda: date.today(),
@@ -37,12 +31,9 @@ def context():
 
 @pytest.fixture
 def client():
-    """Cliente de test con repositorio en memoria aislado por escenario."""
-    repository = ReservaRepositoryMemoria()
-    app.dependency_overrides[get_repository] = lambda: repository
-    with TestClient(app) as test_client:
+    """Cliente de test con una app nueva, y su repositorio vacío, por escenario."""
+    with TestClient(crear_app()) as test_client:
         yield test_client
-    app.dependency_overrides.clear()
 
 
 @given("que la API está disponible")

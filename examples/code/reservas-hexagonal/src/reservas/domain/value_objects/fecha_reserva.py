@@ -8,18 +8,15 @@ from datetime import date
 class FechaReserva:
     """Fecha en la que se realiza una reserva.
 
-    Inmutable y con validación propia: no acepta fechas pasadas.
+    Inmutable y con igualdad por valor. No sabe qué día es hoy: quien
+    necesite compararla con el presente le pasa el día.
     """
 
     valor: date
 
-    def __post_init__(self) -> None:
-        if self.valor < date.today():
-            raise ValueError("La fecha de reserva no puede ser en el pasado")
-
-    def es_hoy(self) -> bool:
-        """Indica si la fecha de reserva es hoy."""
-        return self.valor == date.today()
+    def es_anterior_a(self, dia: date) -> bool:
+        """Indica si la fecha de reserva es anterior al día dado."""
+        return self.valor < dia
 
     def __str__(self) -> str:
         return self.valor.isoformat()

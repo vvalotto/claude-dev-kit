@@ -1,31 +1,27 @@
 """Tests de integración end-to-end de la API de Reservas (router + handlers + repo)."""
 
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
-from main import app
-from reservas.api.router import get_repository
-from reservas.infrastructure.repositories.reserva_repository_memoria import (
-    ReservaRepositoryMemoria,
-)
+from bootstrap import crear_app
+
+AHORA = datetime(2030, 1, 15, 9, 0, tzinfo=timezone.utc)
+HOY = AHORA.date()
 
 
 @pytest.fixture
 def client():
-    """Cliente de test con un repositorio en memoria aislado por test."""
-    repository = ReservaRepositoryMemoria()
-    app.dependency_overrides[get_repository] = lambda: repository
-    with TestClient(app) as test_client:
+    """Cliente de test con una app nueva, y su repositorio vacío, por test."""
+    with TestClient(crear_app(reloj=lambda: AHORA)) as test_client:
         yield test_client
-    app.dependency_overrides.clear()
 
 
 def _payload(**overrides) -> dict:
     defaults = {
         "recurso_id": "mesa-1",
-        "fecha": str(date.today() + timedelta(days=1)),
+        "fecha": str(HOY + timedelta(days=1)),
         "hora_inicio": "10:00:00",
         "hora_fin": "11:00:00",
         "cliente_nombre": "Ana",
@@ -68,7 +64,22 @@ class TestFlujoCompleto:
         """Verifica que una fecha inválida responde 422 (violación de invariante)."""
         respuesta = client.post(
             "/reservas/",
-            json=_payload(fecha=str(date.today() - timedelta(days=1))),
+            json=_payload(fecha=str(HOY - timedelta(days=1))),
         )
 
         assert respuesta.status_code == 422
+
+    def test_crear_reserva_para_hoy_se_acepta(self, client):
+        """Verifica el valor límite: hoy todavía no es pasado."""
+        respuesta = client.post("/reservas/", json=_payload(fecha=str(HOY)))
+
+        assert respuesta.status_code == 201
+
+    def test_cada_app_tiene_su_propio_repositorio(self, client):
+        """Verifica que dos apps no comparten reservas."""
+        client.post("/reservas/", json=_payload())
+
+        with TestClient(crear_app(reloj=lambda: AHORA)) as otra_app:
+            respuesta = otra_app.post("/reservas/", json=_payload())
+
+        assert respuesta.status_code == 201

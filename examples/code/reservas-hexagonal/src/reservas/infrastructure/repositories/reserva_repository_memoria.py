@@ -34,7 +34,3 @@ class ReservaRepositoryMemoria(ReservaRepository):
             and reserva.se_solapa_con(fecha, horario)
             for reserva in self._reservas.values()
         )
-
-    def limpiar(self) -> None:
-        """Utilidad para tests: vacía el almacenamiento en memoria."""
-        self._reservas.clear()

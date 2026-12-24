@@ -1,7 +1,7 @@
 """DomainEvent ReservaCreada del BC Reservas."""
 
-from dataclasses import dataclass, field
-from datetime import date, datetime, time, timezone
+from dataclasses import dataclass
+from datetime import date, datetime, time
 
 
 @dataclass(frozen=True)
@@ -16,4 +16,4 @@ class ReservaCreada:
     fecha: date
     hora_inicio: time
     hora_fin: time
-    ocurrido_en: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    ocurrido_en: datetime

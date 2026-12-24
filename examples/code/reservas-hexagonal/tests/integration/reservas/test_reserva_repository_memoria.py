@@ -1,6 +1,6 @@
 """Tests de integración para ReservaRepositoryMemoria + Reserva real."""
 
-from datetime import date, time, timedelta
+from datetime import datetime, time, timedelta, timezone
 
 import pytest
 
@@ -11,6 +11,9 @@ from reservas.infrastructure.repositories.reserva_repository_memoria import (
     ReservaRepositoryMemoria,
 )
 
+AHORA = datetime(2030, 1, 15, 9, 0, tzinfo=timezone.utc)
+HOY = AHORA.date()
+
 
 @pytest.fixture
 def repository():
@@ -19,7 +22,7 @@ def repository():
 
 
 def _fecha_futura() -> FechaReserva:
-    return FechaReserva(date.today() + timedelta(days=1))
+    return FechaReserva(HOY + timedelta(days=1))
 
 
 class TestFlujoGuardarYRecuperar:
@@ -28,10 +31,12 @@ class TestFlujoGuardarYRecuperar:
     def test_guardar_y_obtener_por_id(self, repository):
         """Verifica que una reserva guardada se recupera intacta por su id."""
         reserva = Reserva.crear(
+            reserva_id="reserva-1",
             recurso_id="mesa-1",
             fecha=_fecha_futura(),
             horario=RangoHorario(time(10, 0), time(11, 0)),
             cliente_nombre="Ana",
+            ahora=AHORA,
         )
 
         repository.guardar(reserva)
@@ -44,10 +49,12 @@ class TestFlujoGuardarYRecuperar:
     def test_existe_solapamiento_detecta_conflicto_real(self, repository):
         """Verifica la detección de solapamiento contra datos ya persistidos."""
         reserva = Reserva.crear(
+            reserva_id="reserva-1",
             recurso_id="mesa-1",
             fecha=_fecha_futura(),
             horario=RangoHorario(time(10, 0), time(11, 0)),
             cliente_nombre="Ana",
+            ahora=AHORA,
         )
         repository.guardar(reserva)
 
@@ -60,10 +67,12 @@ class TestFlujoGuardarYRecuperar:
     def test_existe_solapamiento_ignora_reservas_canceladas(self, repository):
         """Una reserva cancelada no debe bloquear el mismo horario."""
         reserva = Reserva.crear(
+            reserva_id="reserva-1",
             recurso_id="mesa-1",
             fecha=_fecha_futura(),
             horario=RangoHorario(time(10, 0), time(11, 0)),
             cliente_nombre="Ana",
+            ahora=AHORA,
         )
         reserva.cancelar()
         repository.guardar(reserva)

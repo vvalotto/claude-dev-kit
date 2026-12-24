@@ -5,17 +5,17 @@ Bounded Context real y completo, ejecutable de punta a punta.
 
 ## Qué se construyó
 
-Un BC `reservas` con las 8 piezas obligatorias del perfil (AggregateRoot,
-2 ValueObjects, DomainEvent, Port, CommandHandler, QueryHandler, Repository,
-ApiRouter), expuesto vía FastAPI, con una invariante de negocio real: no se
+Un BC `reservas` con todas las piezas del perfil (AggregateRoot,
+2 ValueObjects, DomainEvent, 2 Ports, CommandHandler, QueryHandler, Repository,
+publicador de eventos, ApiRouter y `bootstrap.py`), expuesto vía FastAPI, con una invariante de negocio real: no se
 pueden crear dos reservas del mismo recurso que se solapen en fecha/horario.
 
 ## Resultado
 
 | Aspecto | Resultado |
 |---|---|
-| Tests | 39 (25 unitarios + 7 integración + 5 BDD + 2 fixtures BDD internas), todos en verde |
-| Pylint (`domain/` + `application/`) | 9.60/10 (umbral: 8.0) |
+| Tests | 43 (29 unitarios + 9 integración + 5 BDD), todos en verde |
+| Pylint (`domain/` + `application/`) | 9.41/10 (umbral: 8.0) |
 | Coverage (`domain/` + `application/`) | 100% (umbral: 90%) |
 | Complejidad ciclomática | A en todas las funciones (umbral: 10) |
 
