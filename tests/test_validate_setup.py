@@ -293,6 +293,19 @@ class TestValidatePlanText:
         problems, _, _ = vs.validate_plan_text(GOOD_PLAN.replace("ProductoModelo", "{COMPONENT_1_NAME}"), 2)
         assert any("{COMPONENT_1_NAME}" in p for p in problems)
 
+    @pytest.mark.parametrize("ruta", ["/reservas/{id}", "/reservas/{reserva_id}/cancelar",
+                                      "/api/v1/{recurso}/{id:int}", "/archivos/{ruta:path}"])
+    def test_parametro_de_ruta_web_no_es_placeholder(self, ruta):
+        text = GOOD_PLAN.replace("    - `ProductoControlador.listar() -> list[str]`",
+                                 f"    - `GET {ruta}` — 200, o 404 si no existe\n    - `{ruta}`")
+        assert vs.validate_plan_text(text, 2)[0] == []
+
+    @pytest.mark.parametrize("resto", ["`{ruta/archivo.py}`", "`src/{bc}/api.py`", "`GET /reservas/{US_ID}`",
+                                       "{responsabilidad principal}", "`/{Nombre del recurso}`", "`{a}/{b}`"])
+    def test_placeholder_parecido_a_una_ruta_se_detecta(self, resto):
+        problems, _, _ = vs.validate_plan_text(GOOD_PLAN + f"\n{resto}\n", 2)
+        assert any("placeholders" in p for p in problems)
+
     def test_comentarios_html_ignorados(self):
         problems, _, _ = vs.validate_plan_text(GOOD_PLAN, 2)
         assert not any("US_ID" in p for p in problems)
@@ -1087,6 +1100,37 @@ class TestReportRenderers:
         text = vs.render_criteria(FEATURE_BDD, junit, [])
         assert "| AC1 |" in text and "✅ pasa" in text and "❌ falla" in text
 
+    def test_criterio_con_dos_escenarios_muestra_los_dos(self):
+        junit = _junit(("test_ac1__alta_exitosa", "ok"), ("test_ac2__nombre_vacío_rechazado", "ok"),
+                       ("test_ac2__nombre_de_un_carácter_aceptado", "fail"))
+        feature = FEATURE_BDD + "\n  Scenario: AC2 — Nombre de un carácter, aceptado\n    Given un sistema\n"
+        text = vs.render_criteria(feature, junit, [])
+        assert "| AC2 | Nombre vacío rechazado | ✅ pasa |" in text
+        assert "| AC2 | Nombre de un carácter, aceptado | ❌ falla |" in text
+
+    def test_scenario_outline_cuenta_una_vez_con_su_peor_resultado(self):
+        feature = "Feature: X\n  Scenario Outline: AC1 — Alta\n    Given <a>\n"
+        junit = _junit(("test_ac1__alta[1]", "ok"), ("test_ac1__alta[2]", "skip"))
+        assert vs.bdd_scenario_results(feature, junit) == [(1, "Alta", "saltado")]
+
+    def test_test_con_nombre_propio_toma_el_resultado_del_criterio(self):
+        junit = _junit(("test_ac1_a", "ok"), ("test_ac2_b", "ok"), ("test_ac2_c", "fail"))
+        assert [r[2] for r in vs.bdd_scenario_results(FEATURE_BDD, junit)] == ["pasa", "falla"]
+
+    def test_escenario_sin_test_queda_sin_resultado(self):
+        junit = _junit(("test_ac1__alta_exitosa", "ok"))
+        assert "| AC2 | Nombre vacío rechazado | sin resultado |" in vs.render_criteria(FEATURE_BDD, junit, [])
+        assert [r[2] for r in vs.bdd_scenario_results(FEATURE_BDD, None)] == [None, None]
+
+    def test_criterio_manual_sin_escenario(self):
+        text = vs.render_criteria(FEATURE_BDD, _junit(("test_ac1__a", "ok"), ("test_ac2__b", "ok")), [3])
+        assert "| AC3 | (verificación manual) | verificación manual" in text
+
+    def test_nombre_de_test_igual_al_de_pytest_bdd(self):
+        make = pytest.importorskip("pytest_bdd.scenario").make_python_name
+        for title in ("AC2 — Nombre vacío, rechazado", "AC1 - Alta (rápida) 24 h", "AC10 — ¿Y si \"no\" está?"):
+            assert vs.bdd_test_name(title) == "test_" + make(title)
+
     def test_criterio_manual(self):
         text = vs.render_criteria(FEATURE_BDD, _junit(("test_ac1__a", "ok")), [2])
         assert "verificación manual" in text.split("| AC2 |")[1]
@@ -1150,6 +1194,16 @@ class TestRunReport:
         assert "| Unitarios | 2 |" in text and "| Escenarios BDD | 2 |" in text and "| Integración | — |" in text
         assert "1 h 05 min" in text and "| Pylint | 9.5/10" in text
         assert text.count("<!-- AGENTE") == 4 and "{US_ID}" not in text
+
+    def test_cuenta_escenarios_y_no_criterios(self, report_project):
+        feature = report_project / "tests" / "features" / "US-042-demo.feature"
+        feature.write_text(FEATURE_BDD + "\n  Scenario: AC2 — Otro caso\n    Given un sistema\n", encoding="utf-8")
+        (report_project / "reports" / "bdd-results.xml").write_text(
+            _junit(("test_ac1__alta_exitosa", "ok"), ("test_ac2__nombre_vacío_rechazado", "ok"),
+                   ("test_ac2__otro_caso", "ok")), encoding="utf-8")
+        assert vs.run_report(report_project, "US-042") == 0
+        text = self._report(report_project)
+        assert "| Escenarios BDD | 3 |" in text and "| AC2 | Otro caso | ✅ pasa |" in text
 
     def test_check_falla_con_secciones_pendientes_y_pasa_al_completarlas(self, report_project):
         vs.run_report(report_project, "US-042")

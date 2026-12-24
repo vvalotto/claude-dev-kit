@@ -46,7 +46,7 @@ Crea `docs/reports/{US_ID}-report.md` con:
 |---------|--------|
 | Datos de la US | `docs/plans/{US_ID}-context.md` |
 | Componentes implementados | `docs/plans/{US_ID}-plan.md` (tareas, archivos y criterios que cubren) |
-| Criterios de aceptación | `.feature` + `reports/bdd-results.xml` (los de verificación manual se marcan como tales) |
+| Criterios de aceptación | `.feature` + `reports/bdd-results.xml`, una fila por escenario (los de verificación manual se marcan como tales) |
 | Tests | cantidad recolectada por pytest en `tests/unit` y `tests/integration`, y escenarios BDD pasando |
 | Calidad de código | `quality/reports/{US_ID}-quality.json`: herramienta, métricas contra umbrales y excepciones aceptadas |
 | Tiempo | `.claude/tracking/{US_ID}-tracking.json`: tiempo efectivo total y por fase hasta este momento |

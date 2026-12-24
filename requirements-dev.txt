@@ -1,4 +1,4 @@
-# Dependencias para desarrollar el kit y correr su suite (346 tests).
+# Dependencias para desarrollar el kit y correr su suite (363 tests).
 # Python 3.10 o superior.
 #
 #   python3 -m venv .venv
