@@ -1,72 +1,17 @@
 """BDD step definitions for task scenarios."""
 
-import os
 import pytest
-from pytest_bdd import scenario, given, when, then, parsers
-from fastapi.testclient import TestClient
-from main import app
-from app.database import get_db, TaskDatabase
+from pytest_bdd import given, parsers, scenarios, then, when
+
+scenarios("US-002-task-management.feature")
+
+URL = "/api/v1/tasks"
 
 
-# Get absolute path to feature file
-FEATURE_FILE = os.path.join(os.path.dirname(__file__), '..', 'tasks.feature')
-
-
-# Scenario decorators
-@scenario(FEATURE_FILE, 'Create a new task')
-def test_create_task():
-    """Test create task scenario."""
-    pass
-
-
-@scenario(FEATURE_FILE, 'List all tasks')
-def test_list_tasks():
-    """Test list tasks scenario."""
-    pass
-
-
-@scenario(FEATURE_FILE, 'Get a specific task')
-def test_get_task():
-    """Test get specific task scenario."""
-    pass
-
-
-@scenario(FEATURE_FILE, 'Update a task')
-def test_update_task():
-    """Test update task scenario."""
-    pass
-
-
-@scenario(FEATURE_FILE, 'Delete a task')
-def test_delete_task():
-    """Test delete task scenario."""
-    pass
-
-
-@scenario(FEATURE_FILE, 'Error when getting non-existent task')
-def test_get_nonexistent_task():
-    """Test error for non-existent task."""
-    pass
-
-
-# Fixtures
 @pytest.fixture
 def context():
-    """Shared context for scenarios."""
-    return {
-        'response': None,
-        'task_id': None,
-        'db': TaskDatabase()
-    }
-
-
-@pytest.fixture
-def client(context):
-    """Test client with test database."""
-    app.dependency_overrides[get_db] = lambda: context['db']
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
+    """State shared by the steps of a scenario."""
+    return {"response": None, "task_id": None}
 
 
 # Given steps
@@ -79,9 +24,9 @@ def api_available(client):
 
 
 @given("the database is empty")
-def database_empty(context):
-    """Ensure database is empty."""
-    context['db'].clear()
+def database_empty(client):
+    """Each scenario starts with a new database: check it is empty."""
+    assert client.get(URL).json()["total"] == 0
 
 
 @given(parsers.re(r'a task exists with:'), target_fixture="existing_task")
@@ -115,7 +60,7 @@ def create_tasks(client, context, datatable):
                     task_data[field] = value
 
         # Create single task
-        response = client.post("/tasks/", json=task_data)
+        response = client.post(URL, json=task_data)
         assert response.status_code == 201
         tasks_created.append(response.json())
     else:
@@ -138,7 +83,7 @@ def create_tasks(client, context, datatable):
                         task_data[header] = value
 
             # Create task
-            response = client.post("/tasks/", json=task_data)
+            response = client.post(URL, json=task_data)
             assert response.status_code == 201
             tasks_created.append(response.json())
 
@@ -236,12 +181,10 @@ def check_field_greater_than(context, field, value):
     assert data[field] > value
 
 
-@then(parsers.parse('the response is a list with {count:d} items'))
+@then(parsers.parse('the response lists {count:d} tasks'))
 def check_list_length(context, count):
-    """Verify response is a list with expected length."""
-    data = context['response'].json()
-    assert isinstance(data, list)
-    assert len(data) == count
+    """Verify the page has the expected number of tasks."""
+    assert len(context['response'].json()["items"]) == count
 
 
 @then(parsers.parse('the response JSON contains the message "{message}"'))
@@ -256,5 +199,5 @@ def check_response_message(context, message):
 @then("the task no longer exists in the database")
 def check_task_deleted(client, context):
     """Verify task no longer exists."""
-    response = client.get(f"/tasks/{context['task_id']}")
+    response = client.get(f"{URL}/{context['task_id']}")
     assert response.status_code == 404

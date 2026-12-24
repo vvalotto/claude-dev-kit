@@ -9,7 +9,7 @@ Feature: Task Management (TODO API)
     And the database is empty
 
   Scenario: Create a new task
-    When a POST request is sent to "/tasks/" with:
+    When a POST request is sent to "/api/v1/tasks" with:
       | field       | value                |
       | title       | Buy milk             |
       | description | Go to supermarket    |
@@ -26,16 +26,16 @@ Feature: Task Management (TODO API)
       | title          | description       |
       | Buy milk       | Supermarket       |
       | Study          | FastAPI docs      |
-    When a GET request is sent to "/tasks/"
+    When a GET request is sent to "/api/v1/tasks"
     Then the response status code is 200
-    And the response is a list with 2 items
+    And the response lists 2 tasks
 
   Scenario: Get a specific task
     Given a task exists with:
       | field       | value                |
       | title       | Buy milk             |
       | description | Go to supermarket    |
-    When a GET request is sent to "/tasks/{task_id}"
+    When a GET request is sent to "/api/v1/tasks/{task_id}"
     Then the response status code is 200
     And the response JSON contains:
       | field       | value                |
@@ -46,7 +46,7 @@ Feature: Task Management (TODO API)
       | field       | value                |
       | title       | Buy milk             |
       | completed   | False                |
-    When a PUT request is sent to "/tasks/{task_id}" with:
+    When a PUT request is sent to "/api/v1/tasks/{task_id}" with:
       | field       | value                |
       | title       | Buy milk and bread   |
       | completed   | True                 |
@@ -60,11 +60,11 @@ Feature: Task Management (TODO API)
     Given a task exists with:
       | field       | value                |
       | title       | Temporary task       |
-    When a DELETE request is sent to "/tasks/{task_id}"
+    When a DELETE request is sent to "/api/v1/tasks/{task_id}"
     Then the response status code is 204
     And the task no longer exists in the database
 
   Scenario: Error when getting non-existent task
-    When a GET request is sent to "/tasks/999"
+    When a GET request is sent to "/api/v1/tasks/999"
     Then the response status code is 404
     And the response JSON contains the message "not found"
