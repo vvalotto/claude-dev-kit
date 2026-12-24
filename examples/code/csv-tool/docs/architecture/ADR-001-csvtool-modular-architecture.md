@@ -1,88 +1,36 @@
-# ADR-001: Arquitectura Modular para CSV Tool CLI
+# ADR-001: Funciones puras con los archivos en los bordes
 
-**Estado:** Aceptado
-**Fecha:** 2026-02-17
-**Contexto:** US-057 — CSV Tool CLI Utility
-
----
+**Estado:** aceptado (2026-02-17), revisado el 2026-12-24  
+**Historia:** US-057
 
 ## Contexto
 
-Necesitamos implementar una herramienta CLI con 4 comandos (convert, filter, merge, stats).
-El perfil seleccionado es `generic-python`, que no impone un framework específico.
+La herramienta tiene cuatro comandos (`convert`, `filter`, `merge` y `stats`) y ningún framework que imponga una estructura. La primera versión tenía un módulo por comando, y cada uno validaba, abría, leía y calculaba. Para probar un filtro había que crear un archivo, y las validaciones se repetían.
 
-La decisión clave es cómo organizar el código para maximizar:
-- Testabilidad (cada comando testeable de forma independiente)
-- Mantenibilidad (agregar comandos sin tocar código existente)
-- Claridad (estructura predecible para nuevos colaboradores)
+## Opciones
 
-## Opciones Consideradas
-
-### Opción A: Script monolítico (un archivo)
-```python
-# csvtool.py
-if args.command == 'convert':
-    ...
-elif args.command == 'filter':
-    ...
-```
-**Pros:** Simplicidad inicial
-**Contras:** No testeable por partes, crece descontroladamente, viola SRP
-
-### Opción B: Paquete con un módulo por comando (ELEGIDA)
-```
-csvtool/
-├── cli.py          # Solo parsing + dispatch
-├── commands/       # Un módulo por comando
-├── models/         # Modelos de datos
-└── utils/          # Validaciones compartidas
-```
-**Pros:** SRP respetado, cada módulo testeable independientemente, extensible
-**Contras:** Más archivos (aceptable para CLI de este scope)
-
-### Opción C: Click framework
-**Pros:** Más ergonómico para CLI complejas
-**Contras:** Dependencia externa, no consistente con "Python stdlib only" del perfil generic-python
+| Opción | A favor | En contra |
+|---|---|---|
+| Un solo archivo | Mínima | No se puede probar por partes |
+| Un módulo por comando (la versión anterior) | Fácil de ubicar | Mezcla archivos y reglas en cada módulo |
+| Click | Cómodo para muchas opciones | Dependencia externa para cuatro comandos |
+| **Paquete con API pública, funciones puras y archivos en los bordes** | Las reglas se prueban sin disco, y sirve como biblioteca | La línea de comandos tiene que unir las piezas |
 
 ## Decisión
 
-**Opción B seleccionada:** Paquete modular con un módulo por comando.
+```
+cli.py  →  API pública (__init__.py)
+             ├── csv_files.py                          lee y escribe
+             └── filtering.py, merging.py, stats.py    calculan
+                   └── csv_data.py                     el dato que circula
+```
+
+- El paquete vive en `src/csvtool/` y se instala con `pyproject.toml`.
+- `__init__.py` declara en `__all__` lo que se puede usar. `cli.py` no importa nada más.
+- Los errores heredan de `CsvToolError`. La línea de comandos captura ese y ningún otro.
 
 ## Consecuencias
 
-### Positivas
-- ✅ `cli.py` solo hace parsing y dispatch: sin lógica de negocio
-- ✅ Cada comando (`convert.py`, `filter_cmd.py`, etc.) testeable sin levantar el CLI completo
-- ✅ `CsvData` como modelo central compartido entre comandos
-- ✅ `validators.py` centraliza validaciones reutilizadas en todos los comandos
-- ✅ Fácil agregar nuevos comandos: nuevo archivo en `commands/` + entrada en parser
-
-### Negativas
-- ⚠️ Más archivos que un script monolítico (aceptable, justificado por testabilidad)
-
-## Flujo de Datos
-
-```mermaid
-flowchart TD
-    A["CLI Input (argv)"] --> B["cli.py::create_parser()<br/><i>Argparse solo</i>"]
-    B --> C["cli.py::run()<br/><i>Dispatch por subcomando</i>"]
-    C --> D["commands/*.py<br/><i>Lógica de negocio</i>"]
-    D --> E["utils/validators.py<br/><i>Validaciones (raises excepciones)</i>"]
-    E --> F["models/csv_data.py<br/><i>Modelo de datos</i>"]
-    F --> G["Output (stdout/file)"]
-```
-
-## Manejo de Errores
-
-Todas las excepciones se propagan hasta `cli.py::run()`, que las captura y:
-- Imprime `Error: <message>` en stderr
-- Retorna exit code 1
-
-Excepciones custom:
-- `FileNotFoundError` → Archivo de entrada no existe
-- `ValueError` → Formato incorrecto o columna no encontrada
-- `PermissionError` → Sin permisos de escritura
-
----
-
-**Documento generado:** Fase 2 - /implement-us US-057
+- Un comando nuevo es una función pura y unas líneas en `cli.py`.
+- El paquete se puede usar desde otro programa.
+- Los archivos se cargan completos en memoria. Para archivos enormes habría que procesarlos fila por fila.

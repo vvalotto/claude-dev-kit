@@ -1,4 +1,4 @@
-"""Entry point for python -m csvtool."""
+"""Entry point for ``python -m csvtool``."""
 
 import sys
 

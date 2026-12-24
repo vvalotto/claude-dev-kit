@@ -1,13 +1,11 @@
-"""CLI entry point for CSV Tool."""
+"""Command line of CSV Tool: parses the arguments and uses the public API."""
 
 import argparse
+import csv
 import sys
-from typing import List, Optional
+from collections.abc import Sequence
 
-from csvtool.commands.convert import convert_csv_to_json
-from csvtool.commands.filter_cmd import filter_csv
-from csvtool.commands.merge import merge_csv_files
-from csvtool.commands.stats import calculate_stats, format_stats
+import csvtool
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -37,6 +35,7 @@ def create_parser() -> argparse.ArgumentParser:
     )
     convert_parser.add_argument("input", help="Input CSV file path")
     convert_parser.add_argument("output", help="Output JSON file path")
+    convert_parser.set_defaults(handler=_convert)
 
     # filter
     filter_parser = subparsers.add_parser(
@@ -45,6 +44,7 @@ def create_parser() -> argparse.ArgumentParser:
     filter_parser.add_argument("input", help="Input CSV file path")
     filter_parser.add_argument("column", help="Column name to filter on")
     filter_parser.add_argument("value", help="Value to match (case-sensitive)")
+    filter_parser.set_defaults(handler=_filter)
 
     # merge
     merge_parser = subparsers.add_parser(
@@ -52,18 +52,20 @@ def create_parser() -> argparse.ArgumentParser:
     )
     merge_parser.add_argument("files", nargs="+", help="Input CSV files (minimum 2)")
     merge_parser.add_argument("output", help="Output merged CSV file path")
+    merge_parser.set_defaults(handler=_merge)
 
     # stats
     stats_parser = subparsers.add_parser(
         "stats", help="Show statistics for a CSV file"
     )
     stats_parser.add_argument("input", help="Input CSV file path")
+    stats_parser.set_defaults(handler=_stats)
 
     return parser
 
 
-def run(args: Optional[List[str]] = None) -> int:
-    """Parse arguments and execute the requested command.
+def run(args: Sequence[str] | None = None) -> int:
+    """Parse the arguments and execute the requested command.
 
     Args:
         args: Argument list (uses sys.argv if None).
@@ -72,39 +74,50 @@ def run(args: Optional[List[str]] = None) -> int:
         Exit code: 0 on success, 1 on error.
     """
     parser = create_parser()
-    parsed = parser.parse_args(args)
+    options = parser.parse_args(args)
 
-    if parsed.command is None:
+    if options.command is None:
         parser.print_help()
         return 1
 
     try:
-        if parsed.command == "convert":
-            count = convert_csv_to_json(parsed.input, parsed.output)
-            print(f"Converted {count} rows from {parsed.input} to {parsed.output}")
-
-        elif parsed.command == "filter":
-            result = filter_csv(parsed.input, parsed.column, parsed.value)
-            for row in result.rows:
-                print(",".join(row.values()))
-            print(
-                f"Filtered {result.row_count} rows where "
-                f"{parsed.column}={parsed.value}",
-                file=sys.stderr,
-            )
-
-        elif parsed.command == "merge":
-            # last positional arg is output, rest are input files
-            *input_files, output_file = parsed.files + [parsed.output]
-            count = merge_csv_files(input_files, output_file)
-            print(f"Merged {count} rows from {len(input_files)} files into {output_file}")
-
-        elif parsed.command == "stats":
-            stats = calculate_stats(parsed.input)
-            print(format_stats(stats))
-
-    except (FileNotFoundError, ValueError, PermissionError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        options.handler(options)
+    except csvtool.CsvToolError as error:
+        print(f"Error: {error}", file=sys.stderr)
         return 1
-
     return 0
+
+
+def _convert(options: argparse.Namespace) -> None:
+    data = csvtool.read_csv(options.input)
+    csvtool.write_json(data, options.output)
+    print(f"Converted {data.row_count} rows from {options.input} to {options.output}")
+
+
+def _filter(options: argparse.Namespace) -> None:
+    data = csvtool.read_csv(options.input)
+    result = csvtool.filter_rows(data, options.column, options.value)
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerows(row.values() for row in result.rows)
+    print(
+        f"Filtered {result.row_count} rows where {options.column}={options.value}",
+        file=sys.stderr,
+    )
+
+
+def _merge(options: argparse.Namespace) -> None:
+    result = csvtool.merge([csvtool.read_csv(path) for path in options.files])
+    csvtool.write_csv(result, options.output)
+    print(f"Merged {result.row_count} rows from {len(options.files)} files into {options.output}")
+
+
+def _stats(options: argparse.Namespace) -> None:
+    stats = csvtool.calculate_stats(csvtool.read_csv(options.input))
+    print(f"File: {options.input}")
+    print(f"Rows: {stats.row_count}")
+    print(f"Columns: {len(stats.headers)} ({', '.join(stats.headers)})")
+    if stats.numeric:
+        print("Numeric columns:")
+    for name, column in stats.numeric.items():
+        print(f"  {name}: avg={column.average}, min={column.minimum}, max={column.maximum}")
+    print(f"Missing values: {stats.missing_values}")
