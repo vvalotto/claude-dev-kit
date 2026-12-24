@@ -190,12 +190,12 @@ Templates parametrizados con variables y snippets:
 
 | Tutorial | Descripción | Tests |
 |----------|-------------|-------|
-| [PyQt-MVC](docs/examples/pyqt-project.md) | Calculadora desktop | 14 tests, 86% cov |
-| [FastAPI-REST](docs/examples/fastapi-project.md) | TODO API asíncrona | 29 tests, 98% cov |
-| [Flask-REST](docs/examples/flask-rest-api-project.md) | Contacts API | 38 tests, 94% cov |
-| [Flask-WebApp](docs/examples/flask-webapp-project.md) | Blog fullstack | 43 tests, 99% cov |
-| [Python Genérico](docs/examples/generic-python.md) | CSV Tool CLI | 90 tests, 98% cov |
-| [Hexagonal DDD BC-First](docs/examples/hexagonal-ddd-bc-project.md) | Reservas API | 39 tests, 100% cov (domain+application) |
+| [PyQt-MVC](docs/examples/pyqt-project.md) | Calculadora desktop | 68 tests, 100% cov |
+| [FastAPI-REST](docs/examples/fastapi-project.md) | TODO API asíncrona, con base de datos | 49 tests, 100% cov |
+| [Flask-REST](docs/examples/flask-rest-api-project.md) | Contacts API | 95 tests, 100% cov |
+| [Flask-WebApp](docs/examples/flask-webapp-project.md) | Blog con páginas HTML sobre una API | 69 tests, 100% cov |
+| [Python Genérico](docs/examples/generic-python.md) | CSV Tool CLI | 56 tests, 99% cov |
+| [Hexagonal DDD BC-First](docs/examples/hexagonal-ddd-bc-project.md) | Reservas API | 43 tests, 100% cov (domain+application) |
 | [Clean Architecture BC-First](docs/examples/clean-architecture-bc-project.md) | Suscripciones (alta/baja) | 25 tests, 100% cov (entities+use_cases) |
 
 > 📖 **[Wiki](https://github.com/vvalotto/claude-dev-kit/wiki)** — Documentación completa en GitHub Wiki

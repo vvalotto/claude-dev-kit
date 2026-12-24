@@ -11,8 +11,25 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/spec/v2.0.0
 
 - Colección de divulgación en `docs/divulgacion/pdf/`: doce PDFs que explican el método, sus fases, sus perfiles y sus artefactos.
 
+### Cambiado
+
+- **Proyectos de `examples/code/`:** los seis que no cumplían la guía de diseño de su perfil se
+  reorganizaron y ahora pasan sus controles ("Cómo verificar"). `suscripciones-clean-arch` ya la cumplía.
+  - `fastapi-todo-api`: base SQLite con migraciones de Alembic, repositorio, paginación y rutas en `/api/v1/tasks`.
+  - `flask-contacts-api`: dominio separado del almacenamiento, repositorio en memoria o JSON, `PATCH` y rutas en `/api/contacts`.
+  - `flask-blog-app`: la aplicación web consume un backend por HTTP; se incluye uno de demostración.
+  - `csv-tool`: paquete `src/csvtool/` instalable, con API pública y funciones puras. Los comandos son los mismos; la API de Python cambia.
+  - `pyqt-calculator`: la lógica pasa a `app/dominio/`, y el panel se crea con una Factory.
+  - `reservas-hexagonal`: `bootstrap.py` une las capas; el router ya no importa dominio ni infraestructura.
+- Los tutoriales de FastAPI, Flask (dos), Python genérico y PyQt se reescribieron, más cortos, con el
+  pipeline vigente y código tomado de los proyectos. Los planes de esos ejemplos usan el formato v2.
+
 ### Corregido
 
+- `flask-blog-app`: el contenido de los posts se mostraba sin escapar (permitía inyectar JavaScript), el
+  formulario de eliminar no llevaba token CSRF y los escenarios BDD nunca se ejecutaban.
+- `csv-tool`: `stats` se cortaba con filas incompletas y `filter` perdía las comillas de los valores con comas.
+- `pyqt-calculator`: escribir un punto después de una operación cerraba la cuenta con un error, y `0.1 + 0.2` no daba `0.3`.
 - `validate-setup.py --plan` ya no toma como placeholder el parámetro de una ruta web (`/reservas/{id}`).
 - `validate-setup.py --report` muestra una fila por escenario y cuenta escenarios; antes agrupaba por
   criterio y un criterio con dos escenarios figuraba como uno.
