@@ -1,130 +1,88 @@
-"""
-Controlador de la calculadora - Lógica de coordinación MVC.
-
-Este módulo coordina el Modelo y la Vista siguiendo el patrón MVC.
-El controlador maneja la lógica de negocio y eventos.
-"""
+"""Controlador del panel: une las señales de la vista con el dominio."""
 
 from dataclasses import replace
-from PyQt6.QtWidgets import QMessageBox
+
+from app.dominio.calculator import CalculatorService, DivisionByZeroError
+
 from .modelo import CalculatorModelo
 from .vista import CalculatorVista
 
 
 class CalculatorControlador:
-    """
-    Controlador que coordina Modelo y Vista.
+    """Coordina la vista, el estado y el servicio de la calculadora."""
 
-    Attributes:
-        modelo (CalculatorModelo): Instancia del modelo
-        vista (CalculatorVista): Instancia de la vista
-        current_input (str): Dígitos acumulados del input actual
-        waiting_for_operand (bool): Flag para nuevo operando
-    """
-
-    def __init__(self, modelo: CalculatorModelo, vista: CalculatorVista):
-        """
-        Inicializa el controlador.
+    def __init__(
+        self,
+        modelo: CalculatorModelo,
+        vista: CalculatorVista,
+        service: CalculatorService,
+    ):
+        """Conecta las señales de la vista y muestra el estado inicial.
 
         Args:
-            modelo: Instancia del modelo
-            vista: Instancia de la vista
+            modelo: Estado inicial.
+            vista: Panel que se controla.
+            service: Reglas de la calculadora.
         """
         self.modelo = modelo
         self.vista = vista
-        self.current_input = "0"
-        self.waiting_for_operand = False
+        self._service = service
 
-        # Conectar señales de la vista
-        self.vista.button_clicked.connect(self._on_button_clicked)
+        vista.digit_signal.connect(self._on_digit)
+        vista.operation_signal.connect(self._on_operation)
+        vista.equals_signal.connect(self._on_equals)
+        vista.clear_signal.connect(self._on_clear)
+        vista.update_from_model(modelo)
 
-    def _on_button_clicked(self, button_label: str):
-        """
-        Maneja clicks de botones.
+    def _on_digit(self, digit: str) -> None:
+        """Agrega el dígito al número, o empieza uno nuevo."""
+        number = "0" if self.modelo.waiting_for_operand else self.modelo.display
+        self._update(
+            display=self._service.append_digit(number, digit),
+            waiting_for_operand=False,
+        )
 
-        Args:
-            button_label: Etiqueta del botón presionado
-        """
-        if button_label.isdigit() or button_label == '.':
-            self._handle_number_input(button_label)
-        elif button_label in ['+', '-', '*', '/']:
-            self._handle_operation(button_label)
-        elif button_label == '=':
-            self._handle_equals()
-        elif button_label == 'C':
-            self._handle_clear()
-
-    def _handle_number_input(self, digit: str):
-        """Maneja input de dígitos numéricos."""
-        if self.waiting_for_operand:
-            self.current_input = digit
-            self.waiting_for_operand = False
-        else:
-            if self.current_input == "0" and digit != ".":
-                self.current_input = digit
-            else:
-                self.current_input += digit
-
-        self.vista.update_display(self.current_input)
-
-    def _handle_operation(self, operation: str):
-        """Maneja input de operaciones (+, -, *, /)."""
-        try:
-            current_value = float(self.current_input)
-
-            # Si hay operación pendiente, ejecutarla primero
-            if self.modelo.pending_operation is not None:
-                result = self.modelo.execute_pending_operation(current_value)
-                self.current_input = str(result)
-                self.vista.update_display(self.current_input)
-
-            # Actualizar modelo con nueva operación (inmutable)
-            self.modelo = replace(
-                self.modelo,
-                pending_value=float(self.current_input),
-                pending_operation=operation
-            )
-            self.waiting_for_operand = True
-
-        except ZeroDivisionError:
-            self._show_error("Cannot divide by zero")
-            self._handle_clear()
-
-    def _handle_equals(self):
-        """Maneja presión del botón equals (=)."""
-        if self.modelo.pending_operation is None:
+    def _on_operation(self, operation: str) -> None:
+        """Deja la operación pendiente; si ya había una completa, la resuelve."""
+        if not self.modelo.waiting_for_operand and not self._resolve_pending():
             return
+        self._update(
+            pending_value=self.modelo.display,
+            pending_operation=operation,
+            waiting_for_operand=True,
+        )
 
+    def _on_equals(self) -> None:
+        """Muestra el resultado de la operación pendiente."""
+        self._resolve_pending()
+
+    def _on_clear(self) -> None:
+        """Vuelve al estado inicial."""
+        self.modelo = CalculatorModelo()
+        self.vista.update_from_model(self.modelo)
+
+    def _resolve_pending(self) -> bool:
+        """Resuelve la operación pendiente, si hay.
+
+        Returns:
+            False si no se pudo calcular; el panel queda con el error a la vista.
+        """
+        if self.modelo.pending_operation is None:
+            return True
         try:
-            current_value = float(self.current_input)
-            result = self.modelo.execute_pending_operation(current_value)
-            self.current_input = str(result)
-            self.vista.update_display(self.current_input)
-
-            # Limpiar operación pendiente (inmutable)
-            self.modelo = replace(
-                self.modelo,
-                current_value=result,
-                pending_operation=None
+            result = self._service.calculate(
+                self.modelo.pending_value,
+                self.modelo.pending_operation,
+                self.modelo.display,
             )
-            self.waiting_for_operand = True
+        except DivisionByZeroError as error:
+            self._on_clear()
+            self.vista.show_error(str(error))
+            return False
+        self._update(display=result, pending_operation=None, waiting_for_operand=True)
+        return True
 
-        except ZeroDivisionError:
-            self._show_error("Cannot divide by zero")
-            self._handle_clear()
-
-    def _handle_clear(self):
-        """Maneja presión del botón clear (C)."""
-        self.modelo = CalculatorModelo()  # Reset a estado inicial
-        self.current_input = "0"
-        self.waiting_for_operand = False
-        self.vista.update_display(self.current_input)
-
-    def _show_error(self, message: str):
-        """
-        Muestra un diálogo de error.
-
-        Args:
-            message: Mensaje de error
-        """
-        QMessageBox.critical(self.vista, "Error", message)
+    def _update(self, **changes: object) -> None:
+        """Reemplaza el estado y refresca la vista."""
+        self.modelo = replace(self.modelo, **changes)
+        self.vista.update_from_model(self.modelo)

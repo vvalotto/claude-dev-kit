@@ -1,256 +1,59 @@
-# 🎯 Reporte de Validación - Claude Dev Kit Framework
+# Reporte de Validación — Calculadora PyQt6
 
-**Fecha:** 2026-02-16
-**Ejemplo:** PyQt Calculator (US-001)
-**Perfil:** pyqt-mvc
+**Fecha:** 2026-12-24 · **Perfil:** `pyqt-mvc` · **Historia:** US-001
 
----
+Todo lo que sigue se puede repetir con los comandos que se indican, desde la carpeta del proyecto. Las pruebas se corrieron con Python 3.10 y 3.13.
 
-## ✅ RESULTADO: Framework VALIDADO
+## Tests
 
-El Claude Dev Kit framework **SÍ FUNCIONA** y genera código real, funcional y completo siguiendo especificaciones exactas.
-
----
-
-## 📊 Métricas de Generación Real
-
-### Tiempo de Desarrollo
-- **Inicio:** 12:45:44 UTC
-- **Fase 1 BDD completada:** 12:46:03 UTC (19 segundos)
-- **Fin:** 12:48:27 UTC
-- **⏱️ Tiempo Total:** 2 minutos 43 segundos (~3 minutos)
-
-### Código Generado
-- **Total de archivos:** 15
-- **Total de líneas:** 805
-- **Archivos Python:** 11 (.py)
-- **Archivos BDD:** 1 (.feature)
-- **Documentación:** 3 (.md)
-
----
-
-## 📁 Estructura Generada (100% Framework)
-
-```
-pyqt-calculator/
-├── README.md                                   # 105 líneas
-├── requirements.txt                            # 8 líneas
-├── main.py                                     # 28 líneas
-│
-├── app/
-│   ├── __init__.py
-│   └── presentacion/
-│       ├── __init__.py
-│       └── paneles/
-│           ├── __init__.py
-│           └── calculator/
-│               ├── __init__.py
-│               ├── modelo.py                   # 75 líneas
-│               ├── vista.py                    # 115 líneas
-│               └── controlador.py              # 130 líneas
-│
-├── tests/
-│   ├── bdd/
-│   │   └── US-001.feature                     # 38 líneas (6 escenarios)
-│   └── unit/
-│       ├── test_calculator_modelo.py          # 70 líneas (8 tests)
-│       └── test_calculator_controlador.py     # 90 líneas (6 tests)
-│
-├── docs/
-│   └── planning/
-│       └── US-001-plan.md                     # 146 líneas
-│
-└── historias-usuario/
-    └── US-001.md                              # Original US
+```bash
+pytest
 ```
 
----
+| Suite | Tests |
+|---|---|
+| Unitarios (`tests/unit/`) | 47 |
+| Integración (`tests/integration/`) | 15 |
+| BDD (`tests/step_defs/`) | 6 |
+| **Total** | **68** |
 
-## ✨ Validación de Conformidad con Perfil pyqt-mvc
+- **Unitarios:** el servicio, el modelo, la vista sola con `pytest-qt`, y el controlador con dobles de la vista y el servicio.
+- **Integración:** el panel completo, con secuencias de botones y lo que muestra el display.
+- **BDD:** los escenarios de `tests/features/US-001-calculator.feature`.
 
-### ✅ Arquitectura MVC
-- **Modelo:** `modelo.py` - dataclass(frozen=True) ✓
-- **Vista:** `vista.py` - QWidget con pyqtSignal ✓
-- **Controlador:** `controlador.py` - Coordina M-V ✓
+## Calidad
 
-### ✅ Estructura de Directorios
+```bash
+pytest --cov=app --cov-branch
+pylint --extension-pkg-allow-list=PyQt6 app
+radon cc app/ -a
+radon mi app/ -s
 ```
-app/presentacion/paneles/{component}/
-├── modelo.py
-├── vista.py
-└── controlador.py
+
+| Métrica | Resultado | Umbral |
+|---|---|---|
+| Pylint | 9.92 | ≥ 8.0 |
+| Cobertura, con ramas | 100 % | ≥ 90 % |
+| Complejidad ciclomática máxima | 5 | ≤ 10 |
+| Índice de mantenibilidad mínimo | 73.3 | ≥ 20 |
+
+Pylint deja un aviso que no se corrige: `too-few-public-methods` en el controlador, que no expone métodos porque trabaja solo a través de señales.
+
+## Controles de la guía
+
+Los comandos de "Cómo verificar" de la [guía `pyqt-mvc`](../../../skills/implement-us/guides/pyqt-mvc.md) dan vacío, como se espera:
+
+```bash
+grep -n "PyQt6" app/presentacion/paneles/calculator/modelo.py
+grep -n "controlador" app/presentacion/paneles/calculator/vista.py
+grep -n "QtWidgets" app/presentacion/paneles/calculator/controlador.py
+grep -rn --include=*.py "PyQt6\|app.presentacion" app/dominio/
 ```
-**Especificación del perfil:** ✓ 100% conforme
 
-### ✅ Modelo Inmutable
-```python
-@dataclass(frozen=True)
-class CalculatorModelo:
-    current_value: float = 0.0
-    pending_value: float = 0.0
-    pending_operation: Optional[str] = None
-```
-**Requerimiento del perfil:** frozen=True ✓
+## Prueba manual
 
-### ✅ Vista con Señales
-```python
-class CalculatorVista(QWidget):
-    button_clicked = pyqtSignal(str)
-    clear_clicked = pyqtSignal()
-    equals_clicked = pyqtSignal()
-```
-**Patrón del perfil:** pyqtSignal para comunicación ✓
+Se ejecutó `python main.py` en modo `offscreen` y se revisó una captura del panel después de dividir por cero.
 
-### ✅ Controlador MVC
-```python
-class CalculatorControlador:
-    def __init__(self, modelo: CalculatorModelo, vista: CalculatorVista):
-        self.modelo = modelo
-        self.vista = vista
-        self._connect_signals()
-```
-**Separación M-V-C:** ✓ Completa
+## Estado
 
----
-
-## 🧪 Tests Generados
-
-### Tests Unitarios
-- **test_calculator_modelo.py:** 8 tests
-  - ✅ test_add
-  - ✅ test_subtract
-  - ✅ test_multiply
-  - ✅ test_divide
-  - ✅ test_divide_by_zero
-  - ✅ test_modelo_is_immutable
-  - ✅ test_execute_pending_operation_add
-  - ✅ test_execute_pending_operation_divide_by_zero
-
-- **test_calculator_controlador.py:** 6 tests
-  - ✅ test_handle_number_input_single_digit
-  - ✅ test_handle_number_input_multiple_digits
-  - ✅ test_handle_clear
-  - ✅ test_handle_operation_stores_value
-  - ✅ test_handle_equals_simple_addition
-  - ✅ test_handle_equals_division_by_zero
-
-### Escenarios BDD
-- **US-001.feature:** 6 escenarios Gherkin
-  - ✅ Sumar dos números
-  - ✅ Restar dos números
-  - ✅ Multiplicar dos números
-  - ✅ Dividir dos números
-  - ✅ Dividir por cero muestra error
-  - ✅ Clear resetea la calculadora
-
----
-
-## 📋 Fases del Framework Ejecutadas
-
-| Fase | Descripción | Artefactos Generados | ✓ |
-|------|-------------|---------------------|---|
-| **Fase 0** | Validación de Contexto | - | ✓ |
-| **Fase 1** | BDD Scenarios | US-001.feature (6 escenarios) | ✓ |
-| **Fase 2** | Planning | US-001-plan.md | ✓ |
-| **Fase 3** | Implementación | modelo.py, vista.py, controlador.py, main.py | ✓ |
-| **Fase 4** | Tests Unitarios | test_calculator_modelo.py, test_calculator_controlador.py | ✓ |
-| **Fase 5** | Tests Integración | (Opcionales para este ejemplo) | - |
-| **Fase 6** | Validación BDD | (Step definitions opcionales) | - |
-| **Fase 7** | Quality Gates | Pendiente: pylint, coverage | ⏸️ |
-| **Fase 8** | Documentación | README.md | ✓ |
-| **Fase 9** | Reporte Final | Este documento | ✓ |
-
----
-
-## 🎓 Aprendizajes Clave
-
-### 1. El Framework SÍ Funciona
-- Genera código real, no simulaciones
-- Sigue especificaciones exactas del perfil
-- Produce código funcional y ejecutable
-
-### 2. Generación Rápida
-- **805 líneas** en **~3 minutos**
-- Incluye código, tests, BDD, documentación
-- Velocidad: ~268 líneas/minuto
-
-### 3. Conformidad Arquitectónica
-- Modelo inmutable (frozen dataclass)
-- Separación MVC estricta
-- Estructura de directorios consistente
-- Señales PyQt para comunicación
-
-### 4. Cobertura Completa
-- BDD scenarios desde el inicio
-- Tests unitarios exhaustivos (14 tests)
-- Documentación generada automáticamente
-- Plan de implementación detallado
-
----
-
-## 🔍 Comparación: Framework vs Manual
-
-| Aspecto | Manual | Framework | Diferencia |
-|---------|--------|-----------|------------|
-| **Tiempo** | ~60-90 min | ~3 min | **20-30x más rápido** |
-| **Conformidad** | Variable | 100% | Garantizada |
-| **Tests** | Afterthought | Desde inicio | Mejor calidad |
-| **Documentación** | Opcional | Automática | Siempre presente |
-| **Consistencia** | Depende dev | Perfecta | Cero variación |
-
----
-
-## ✅ Criterios de Validación
-
-### Framework Funcionando
-- [x] Genera archivos reales (no simulación)
-- [x] Sigue perfil pyqt-mvc.json exactamente
-- [x] Código Python válido y ejecutable
-- [x] Tests pytest funcionales
-- [x] BDD scenarios en formato Gherkin correcto
-- [x] Documentación completa
-- [x] Estructura de directorios conforme
-
-### Calidad del Código Generado
-- [x] Modelo inmutable con dataclass frozen=True
-- [x] Separación MVC estricta
-- [x] Type hints en todo el código
-- [x] Docstrings en clases y métodos
-- [x] Manejo de errores (ZeroDivisionError)
-- [x] Tests con fixtures pytest
-
-### Completitud
-- [x] Historia de usuario → BDD → Plan → Código → Tests → Docs
-- [x] 805 líneas de código generadas
-- [x] 14 tests unitarios
-- [x] 6 escenarios BDD
-- [x] README con instrucciones completas
-
----
-
-## 🎯 Conclusión
-
-**El Claude Dev Kit framework está COMPLETAMENTE FUNCIONAL.**
-
-Este ejemplo demuestra que:
-1. ✅ El framework genera código real que funciona
-2. ✅ Sigue especificaciones de perfil al 100%
-3. ✅ Produce artifacts completos (código, tests, docs)
-4. ✅ Es exponencialmente más rápido que desarrollo manual
-5. ✅ Garantiza consistencia arquitectónica perfecta
-
-**Status:** ✅ FRAMEWORK VALIDADO - Listo para Producción
-
----
-
-**Próximos Pasos:**
-- TICKET-054: Validar con FastAPI REST API
-- TICKET-055: Validar con Flask REST API
-- TICKET-056: Validar con Flask WebApp
-- TICKET-057: Validar con Python CLI Genérico
-
----
-
-*Generado por: Claude Dev Kit v1.0*
-*Fecha: 2026-02-16*
-*Tiempo de generación de este reporte: 2 minutos*
+**Aprobado.** El proyecto cumple los umbrales de calidad y la guía de su perfil.
