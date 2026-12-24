@@ -1,147 +1,69 @@
-# Plan de Implementación - US-001: Calculadora Simple
+# Plan de Implementación: US-001 - Calculadora Simple
 
-**Fecha:** 2026-02-16
-**Perfil:** pyqt-mvc
-**Arquitectura:** MVC (Model-View-Controller)
+> Reescrito el 2026-12-24, cuando el ejemplo se alineó con la guía de su perfil. Usa el formato vigente de `/implement-us`.
 
----
+## Información de la Historia
 
-## 📊 Resumen Ejecutivo
+**US:** US-001  
+**Título:** Calculadora Simple  
+**Prioridad:** Media  
+**Puntos:** 3  
+**Perfil:** pyqt-mvc  
+**Patrón:** MVC + Factory, con la lógica en `app/dominio/`
 
-**Componente:** Calculator
-**Patrón:** MVC con separación estricta
-**Estructura:** app/presentacion/paneles/calculator/
-**Estimación:** 2.5 horas
+## Resumen
 
----
+**Como** usuario de escritorio  
+**Quiero** una calculadora con interfaz gráfica  
+**Para** realizar operaciones matemáticas básicas
 
-## 🏗️ Arquitectura MVC
+## Trazabilidad
 
-### Modelo (modelo.py)
-**Clase:** CalculatorModelo
-**Base:** ModeloBase (dataclass frozen=True)
-**Responsabilidades:**
-- Estado del panel (current_value, pending_value, pending_operation)
-- Operaciones matemáticas (add, subtract, multiply, divide)
-- Validación (división por cero)
+| Criterio | Descripción | Tareas |
+|---|---|---|
+| AC1 | El display muestra el número actual | T2, T3, T4, T5 |
+| AC2 | Los botones 0 a 9 y el punto ingresan números | T1, T3, T4 |
+| AC3 | Los botones +, -, * y / eligen la operación | T1, T3, T4 |
+| AC4 | El botón = muestra el resultado | T1, T3, T4 |
+| AC5 | El botón C limpia | T3, T4 |
+| AC6 | Dividir por cero muestra un mensaje de error | T1, T3, T4 |
 
-### Vista (vista.py)
-**Clase:** CalculatorVista
-**Base:** QWidget
-**Responsabilidades:**
-- UI con QGridLayout (botones + display)
-- Emisión de señales de usuario (button_clicked)
-- Actualización visual desde modelo
+## Tareas
 
-### Controlador (controlador.py)
-**Clase:** CalculatorControlador
-**Base:** object
-**Responsabilidades:**
-- Lógica de negocio
-- Coordinación Modelo-Vista
-- Manejo de eventos
+- [x] T1 — CalculatorService (servicio de dominio)
+  - `app/dominio/calculator/service.py`: cómo se escribe un número y cómo se opera
+  - Contrato:
+    - `CalculatorService.append_digit(number: str, digit: str) -> str`
+    - `CalculatorService.calculate(left: str, operation: str, right: str) -> str` — `DivisionByZeroError`
+  - Cubre: AC2, AC3, AC4, AC6
+- [x] T2 — CalculatorModelo (modelo)
+  - `app/presentacion/paneles/calculator/modelo.py`: estado inmutable del panel
+  - Contrato: ninguno — solo datos
+  - Cubre: AC1
+- [x] T3 — CalculatorVista (vista)
+  - `app/presentacion/paneles/calculator/vista.py`: display, botones y señales
+  - Contrato:
+    - `digit_signal(str)`, `operation_signal(str)`, `equals_signal()`, `clear_signal()`
+    - `CalculatorVista.update_from_model(modelo: CalculatorModelo) -> None`
+    - `CalculatorVista.show_error(message: str) -> None`
+  - Cubre: AC1, AC2, AC3, AC4, AC5, AC6
+- [x] T4 — CalculatorControlador (controlador)
+  - `app/presentacion/paneles/calculator/controlador.py`: une las señales con el servicio
+  - Contrato:
+    - `CalculatorControlador(modelo, vista, service)` — conecta las cuatro señales
+  - Cubre: AC1, AC2, AC3, AC4, AC5, AC6
+- [x] T5 — Factory y punto de entrada (cableado)
+  - `app/presentacion/factory.py`: crea y conecta el panel
+  - `main.py`: abre la ventana
+  - Contrato:
+    - `crear_calculator(parent: QWidget | None) -> CalculatorControlador`
+  - Cubre: AC1
 
----
+## Dependencias e integración
 
-## 📝 Tareas de Implementación
+| Elemento | ¿Existe? | Acción |
+|---|---|---|
+| Aplicación PyQt6 | no | crear |
 
-### 1. Modelo (30 min)
-- [x] `app/presentacion/paneles/calculator/modelo.py`
-  - Clase CalculatorModelo como dataclass frozen
-  - Atributos: current_value, pending_value, pending_operation
-  - Métodos: add(), subtract(), multiply(), divide()
-  - Validación de división por cero
-
-### 2. Vista (45 min)
-- [x] `app/presentacion/paneles/calculator/vista.py`
-  - Clase CalculatorVista(QWidget)
-  - QLineEdit para display (read-only)
-  - QPushButton × 17 (0-9, +, -, *, /, =, ., C)
-  - QGridLayout (5×4)
-  - Señales: button_clicked(str)
-
-### 3. Controlador (30 min)
-- [x] `app/presentacion/paneles/calculator/controlador.py`
-  - Clase CalculatorControlador
-  - Conexión Vista → Modelo
-  - handle_number_input()
-  - handle_operation()
-  - handle_equals()
-  - handle_clear()
-
-### 4. Entry Point (15 min)
-- [x] `main.py`
-  - QApplication
-  - Instanciar MVC
-  - Mostrar ventana
-
----
-
-## 🧪 Estrategia de Testing
-
-### Tests Unitarios (14 tests)
-- **test_calculator_modelo.py** (8 tests)
-  - test_add, test_subtract, test_multiply, test_divide
-  - test_divide_by_zero
-  - test_reset
-  - test_execute_pending_operation
-
-- **test_calculator_controlador.py** (6 tests)
-  - test_handle_number_input
-  - test_handle_operation
-  - test_handle_equals
-  - test_handle_clear
-
-### Tests de Integración (4 tests)
-- **test_calculator_integration.py**
-  - test_full_addition_flow
-  - test_division_by_zero_flow
-  - test_clear_functionality
-  - test_chained_operations
-
-### BDD (6 escenarios)
-- **test_calculator_steps.py**
-  - Steps para los 6 escenarios de US-001.feature
-
----
-
-## 📊 Quality Gates
-
-| Gate | Umbral | Estrategia |
-|------|--------|------------|
-| Pylint | >= 8.0/10 | Docstrings completas, type hints |
-| Coverage | >= 90% | Tests completos de M-V-C |
-| Complejidad | < 12 | Métodos simples y claros |
-| Mantenibilidad | >= 20 | Código limpio y documentado |
-
----
-
-## 🎯 Criterios de Aceptación
-
-- [x] Display muestra números
-- [x] Botones 0-9 funcionan
-- [x] Operaciones +, -, *, / funcionan
-- [x] Botón = calcula resultado
-- [x] Botón C limpia
-- [x] División por cero maneja error
-
----
-
-## 📅 Timeline
-
-| Fase | Duración | Acumulado |
-|------|----------|-----------|
-| Modelo | 30 min | 30 min |
-| Vista | 45 min | 1h 15min |
-| Controlador | 30 min | 1h 45min |
-| Entry Point | 15 min | 2h |
-| Tests Unitarios | 20 min | 2h 20min |
-| Tests Integración | 15 min | 2h 35min |
-| BDD Steps | 15 min | 2h 50min |
-
-**Total Estimado:** 2h 50min
-
----
-
-**Generado por:** Claude Dev Kit v1.0
-**Perfil:** pyqt-mvc
+**Historias bloqueantes:** ninguna  
+**Librerías nuevas:** `PyQt6`

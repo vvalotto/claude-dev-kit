@@ -14,18 +14,20 @@ demostrando el framework Claude Dev Kit con el perfil **hexagonal-ddd-bc**.
 ## Arquitectura
 
 ```
+src/bootstrap.py              # Único lugar que une las capas: crear_app()
 src/reservas/
 ├── domain/                  # Sin dependencias externas
 │   ├── aggregates/           # Reserva (AggregateRoot)
 │   ├── value_objects/        # FechaReserva, RangoHorario
 │   ├── events/                # ReservaCreada (DomainEvent)
-│   ├── ports/                 # ReservaRepository (interfaz)
+│   ├── ports/                 # ReservaRepository y PublicadorEventos (interfaces)
 │   └── errors.py              # Excepciones de dominio
 ├── application/              # Orquesta el domain, sin infraestructura directa
 │   ├── commands/               # CrearReservaHandler
 │   └── queries/                 # ObtenerReservaHandler
 ├── infrastructure/           # Implementa los Ports
-│   └── repositories/           # ReservaRepositoryMemoria
+│   ├── repositories/           # ReservaRepositoryMemoria
+│   └── events/                  # PublicadorEventosLog
 └── api/                      # Solo importa application/
     └── router.py                # Endpoints FastAPI
 ```
@@ -34,7 +36,11 @@ src/reservas/
 
 `domain/` no importa nada fuera de su propio `domain/`. `application/` importa
 `domain/` pero nunca `infrastructure/`. `api/` importa `application/`, nunca
-`domain/` directamente.
+`domain/` ni `infrastructure/`: los errores que necesita traducir a HTTP los
+expone cada handler, y los handlers le llegan armados desde `src/bootstrap.py`.
+
+El dominio tampoco consulta el reloj ni genera ids: `CrearReservaHandler` recibe
+ambos como funciones, y por eso los tests pueden fijar qué día es hoy.
 
 ## Prerequisites
 
@@ -55,9 +61,9 @@ pip install -r requirements.txt
 ## Running the API
 
 ```bash
-# PYTHONPATH=src es necesario porque el código fuente vive en src/reservas/
-# (pytest lo resuelve solo vía pytest.ini; uvicorn no)
-PYTHONPATH=src uvicorn main:app --reload
+# --app-dir src: el código fuente vive en src/ (pytest lo resuelve vía pytest.ini)
+# --factory: crear_app() arma la aplicación con sus dependencias
+uvicorn --factory bootstrap:crear_app --app-dir src --reload
 ```
 
 - **API:** http://localhost:8000
@@ -76,10 +82,10 @@ pytest tests/unit/ -v
 pytest tests/integration/ -v
 
 # Solo BDD
-pytest features/steps/ -v
+pytest tests/step_defs/ -v
 
 # Con reporte de cobertura HTML
-pytest --cov-report=html
+pytest --cov=src/reservas --cov-branch --cov-report=html
 open htmlcov/index.html
 ```
 
@@ -95,9 +101,9 @@ radon cc src/reservas -a
 
 | Métrica | Umbral | Resultado |
 |---|---|---|
-| Pylint (`domain/` + `application/`) | ≥ 8.0 | 9.60/10 |
+| Pylint (`domain/` + `application/`) | ≥ 8.0 | 9.41/10 |
 | Coverage (`domain/` + `application/`) | ≥ 90% | 100% |
-| CC máx. por función | ≤ 10 | A (máx. 3) |
+| CC máx. por función | ≤ 10 | A (máx. 4) |
 
 ## Documentación
 
@@ -135,5 +141,5 @@ curl -X POST http://localhost:8000/reservas/ \
     "hora_fin": "21:30:00",
     "cliente_nombre": "Bruno"
   }'
-# → 409 {"detail": "Ya existe una reserva para mesa-1 el 2026-12-24 en el horario 20:00:00-22:00:00"}
+# → 409 {"detail": "Ya existe una reserva para mesa-1 el 2026-12-24 que se superpone con el horario 20:30:00-21:30:00"}
 ```

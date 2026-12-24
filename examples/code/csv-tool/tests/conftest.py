@@ -1,45 +1,32 @@
-"""Pytest configuration and shared fixtures."""
+"""Fixtures shared by the tests."""
 
-import os
+import shutil
+from pathlib import Path
+
 import pytest
 
-# Import BDD step definitions
-pytest_plugins = ["features.steps.csvtool_steps"]
+from csvtool import CsvData
 
-FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures")
-SAMPLE1 = os.path.join(FIXTURES_DIR, "sample1.csv")
-SAMPLE2 = os.path.join(FIXTURES_DIR, "sample2.csv")
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
-def sample1_path():
-    """Path to sample1.csv fixture."""
-    return SAMPLE1
+def people():
+    """Three people of two cities."""
+    return CsvData(
+        headers=["name", "age", "city"],
+        rows=[
+            {"name": "Alice", "age": "30", "city": "Paris"},
+            {"name": "Bob", "age": "25", "city": "Paris"},
+            {"name": "Carol", "age": "40", "city": "London"},
+        ],
+    )
 
 
 @pytest.fixture
-def sample2_path():
-    """Path to sample2.csv fixture."""
-    return SAMPLE2
-
-
-@pytest.fixture
-def tmp_json(tmp_path):
-    """Temporary JSON output file path."""
-    return str(tmp_path / "output.json")
-
-
-@pytest.fixture
-def tmp_csv(tmp_path):
-    """Temporary CSV output file path."""
-    return str(tmp_path / "output.csv")
-
-
-@pytest.fixture
-def small_csv(tmp_path):
-    """Create a small CSV for targeted unit tests."""
-    path = str(tmp_path / "small.csv")
-    content = "name,age,city\nAlice,30,Paris\nBob,25,Paris\nCarol,40,London\n"
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(content)
-    return path
+def workdir(tmp_path, monkeypatch):
+    """Current directory with a copy of the sample files."""
+    for sample in FIXTURES.glob("*.csv"):
+        shutil.copy(sample, tmp_path)
+    monkeypatch.chdir(tmp_path)
+    return tmp_path

@@ -1,388 +1,111 @@
-# Flask Contacts API
+# API REST de Contactos
 
-API REST para gestión de contactos construida con Flask, siguiendo las mejores prácticas del Claude Dev Kit framework.
+Una API REST para una agenda de contactos, hecha con Flask. El dominio no conoce ni a Flask ni al almacenamiento, y por eso los contactos se pueden guardar en memoria o en un archivo sin tocar el resto.
 
-## Características
+Es el proyecto de ejemplo del perfil `flask-rest` de [Claude Dev Kit](../../../README.md).
 
-- **CRUD Completo**: Crear, leer, actualizar y eliminar contactos
-- **Validación**: Email validation y campos requeridos
-- **Arquitectura Limpia**: Separación en capas (Models, Services, Routes)
-- **Alta Cobertura**: 94% test coverage
-- **Calidad de Código**: Pylint score 9.65/10
-- **BDD Testing**: 10 escenarios Gherkin con pytest-bdd
+## Qué hace
 
-## Requisitos
+| Método | Ruta | Qué hace | Respuesta |
+|---|---|---|---|
+| GET | `/api/contacts` | Lista los contactos | 200 |
+| GET | `/api/contacts/{id}` | Devuelve un contacto | 200, 404 |
+| POST | `/api/contacts` | Crea un contacto | 201, 400 |
+| PUT | `/api/contacts/{id}` | Reemplaza todos los campos | 200, 400, 404 |
+| PATCH | `/api/contacts/{id}` | Cambia solo los campos enviados | 200, 400, 404 |
+| DELETE | `/api/contacts/{id}` | Elimina un contacto | 204, 404 |
+| GET | `/health` | Dice si la API está viva | 200 |
 
-- Python 3.10+
-- pip
+Un contacto tiene `nombre`, `email` y `telefono`. Los tres son obligatorios. Los errores siempre llegan como `{"error": "..."}`.
 
 ## Instalación
 
-### 1. Clonar el repositorio
+Requiere Python 3.10 o superior.
 
 ```bash
-cd examples/code/flask-contacts-api/
-```
-
-### 2. Crear entorno virtual
-
-```bash
+cd examples/code/flask-contacts-api
 python -m venv venv
-source venv/bin/activate  # En Windows: venv\Scripts\activate
-```
-
-### 3. Instalar dependencias
-
-```bash
+source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
 ## Uso
 
-### Iniciar el servidor
-
 ```bash
 python main.py
 ```
 
-La API estará disponible en `http://localhost:5000`
-
-### Health Check
+En otra terminal:
 
 ```bash
-curl http://localhost:5000/health
+curl -X POST http://localhost:5001/api/contacts \
+  -H "Content-Type: application/json" \
+  -d '{"nombre": "Ana", "email": "ana@example.com", "telefono": "555-1234"}'
+# {"email":"ana@example.com","id":1,"nombre":"Ana","telefono":"555-1234"}
+
+curl http://localhost:5001/api/contacts/9
+# {"error":"Contact 9 not found"}
 ```
 
-### Endpoints Disponibles
-
-#### 1. Listar todos los contactos
+Por defecto los contactos viven en memoria y se pierden al cerrar. Para guardarlos en un archivo:
 
 ```bash
-GET /contacts
+CONTACTS_STORAGE=json CONTACTS_FILE=contacts.json python main.py
 ```
 
-**Response** (200 OK):
-```json
-[
-  {
-    "id": 1,
-    "nombre": "Juan Pérez",
-    "email": "juan.perez@email.com",
-    "telefono": "555-1234"
-  }
-]
-```
-
-#### 2. Obtener contacto por ID
-
-```bash
-GET /contacts/{id}
-```
-
-**Response** (200 OK):
-```json
-{
-  "id": 1,
-  "nombre": "Juan Pérez",
-  "email": "juan.perez@email.com",
-  "telefono": "555-1234"
-}
-```
-
-**Response** (404 Not Found):
-```json
-{
-  "error": "Contact not found"
-}
-```
-
-#### 3. Crear contacto
-
-```bash
-POST /contacts
-Content-Type: application/json
-
-{
-  "nombre": "María García",
-  "email": "maria.garcia@email.com",
-  "telefono": "555-5678"
-}
-```
-
-**Response** (201 Created):
-```json
-{
-  "id": 2,
-  "nombre": "María García",
-  "email": "maria.garcia@email.com",
-  "telefono": "555-5678"
-}
-```
-
-**Response** (400 Bad Request):
-```json
-{
-  "error": "Invalid email format: invalid-email"
-}
-```
-
-#### 4. Actualizar contacto
-
-```bash
-PUT /contacts/{id}
-Content-Type: application/json
-
-{
-  "nombre": "María García López",
-  "email": "maria.nuevo@email.com",
-  "telefono": "555-9999"
-}
-```
-
-**Response** (200 OK):
-```json
-{
-  "id": 2,
-  "nombre": "María García López",
-  "email": "maria.nuevo@email.com",
-  "telefono": "555-9999"
-}
-```
-
-**Nota**: Los campos son opcionales. Solo se actualizan los campos proporcionados.
-
-#### 5. Eliminar contacto
-
-```bash
-DELETE /contacts/{id}
-```
-
-**Response**: 204 No Content (exitoso)
-**Response**: 404 Not Found (contacto no existe)
-
-## Testing
-
-### Ejecutar todos los tests
-
-```bash
-pytest tests/ -v
-```
-
-### Tests unitarios (service layer)
-
-```bash
-pytest tests/test_contact_service.py -v
-```
-
-**14 tests** cubriendo:
-- Creación de contactos (datos válidos, email inválido, campos faltantes)
-- Listado de contactos (vacío, con datos)
-- Obtener por ID (existente, inexistente)
-- Actualización (completa, parcial, inexistente)
-- Eliminación (existente, inexistente)
-- Validación de email
-- IDs únicos secuenciales
-
-### Tests de integración (endpoints)
-
-```bash
-pytest tests/test_endpoints.py -v
-```
-
-**14 tests** cubriendo:
-- Todos los endpoints HTTP
-- Status codes correctos
-- Formato de respuestas JSON
-- Manejo de errores
-- Flujo CRUD completo
-
-### Tests BDD (escenarios Gherkin)
-
-```bash
-pytest tests/test_bdd_contacts.py -v
-```
-
-**10 escenarios** en español:
-- Crear contacto con datos válidos
-- Intentar crear con email inválido
-- Listar todos los contactos
-- Obtener contacto por ID (existente/inexistente)
-- Actualizar contacto (existente/inexistente)
-- Eliminar contacto (existente/inexistente)
-- Validar campos requeridos
-
-### Coverage
-
-```bash
-pytest --cov=app --cov-report=term-missing --cov-report=html tests/
-```
-
-**Coverage actual**: 94%
-
-El reporte HTML estará disponible en `htmlcov/index.html`
-
-## Quality Gates
-
-### Pylint
-
-```bash
-pylint app/
-```
-
-**Score**: 9.65/10 (objetivo: >= 8.5) ✓
-
-### Complejidad Ciclomática
-
-```bash
-radon cc app/ -a
-```
-
-**Resultado**: Promedio A (2.5) - Todas las funciones con complejidad < 10 ✓
-
-### Maintainability Index
-
-```bash
-radon mi app/
-```
-
-**Resultado**: Todos los módulos con ranking A (MI >= 25) ✓
-
-## Arquitectura
-
-### Estructura del Proyecto
+## Estructura
 
 ```
-flask-contacts-api/
-├── app/
-│   ├── __init__.py              # Application factory
-│   ├── models/
-│   │   ├── __init__.py
-│   │   └── contact.py           # Contact, ContactCreate, ContactUpdate
-│   ├── database.py              # In-memory database
-│   ├── services/
-│   │   ├── __init__.py
-│   │   └── contact_service.py   # Business logic
-│   └── routes/
-│       ├── __init__.py
-│       └── contacts.py          # Flask Blueprint (endpoints)
-├── tests/
-│   ├── conftest.py              # Pytest fixtures
-│   ├── test_contact_service.py  # Unit tests
-│   ├── test_endpoints.py        # Integration tests
-│   └── test_bdd_contacts.py     # BDD tests
+main.py                        # punto de entrada (puerto 5001)
+app/
+├── __init__.py                # create_app(): elige el repositorio y une las capas
+├── general/contacts/          # dominio, sin Flask
+│   ├── contact.py             # Contact: no puede existir con datos inválidos
+│   ├── repositorio.py         # ContactRepository (interfaz)
+│   ├── service.py             # casos de uso
+│   └── exceptions.py
+├── datos/contacts/            # implementaciones del repositorio
+│   ├── memoria.py
+│   ├── persistidor_json.py
+│   └── mapper.py
+└── servicios/contacts/        # HTTP
+    ├── api.py                 # rutas; reciben el servicio
+    └── errors.py              # excepciones → JSON
+tests/
+├── unit/contacts/             # Contact, y el servicio con doble del repositorio
+├── integration/contacts/      # API completa y los dos repositorios
 ├── features/
-│   ├── contacts.feature         # Gherkin scenarios
-│   └── steps/
-│       └── contact_steps.py     # Step definitions
-├── docs/
-│   ├── planning/
-│   │   └── US-055-plan.md       # Implementation plan
-│   ├── architecture/
-│   │   └── ADR-001-flask-blueprint-architecture.md
-│   └── reporting/
-│       └── US-055-report.md     # Final report
-├── main.py                      # Entry point
-├── requirements.txt
-├── pytest.ini
-└── README.md
+└── step_defs/
 ```
 
-### Capas de la Aplicación
+`servicios` y `datos` dependen de `general`; `general` no depende de nadie. La interfaz `ContactRepository` está del lado del dominio: el dominio dice qué necesita y `datos` lo cumple. El único archivo que conoce las tres carpetas es `app/__init__.py`.
 
-1. **Models Layer** (`app/models/`)
-   - Dataclasses para Contact, ContactCreate, ContactUpdate
-   - Validación de email
+## Tests
 
-2. **Database Layer** (`app/database.py`)
-   - In-memory storage (dict)
-   - Auto-increment IDs
+```bash
+pytest                      # todos: 95
+pytest tests/unit           # unitarios: 35
+pytest tests/integration    # integración: 50
+pytest tests/step_defs      # BDD: 10
+```
 
-3. **Service Layer** (`app/services/`)
-   - Business logic
-   - CRUD operations
-   - Validaciones
+## Calidad
 
-4. **Routes Layer** (`app/routes/`)
-   - Flask Blueprint
-   - HTTP endpoints
-   - Request/Response handling
-   - Error handling
+| Métrica | Resultado | Umbral |
+|---|---|---|
+| Pylint | 10.00 | ≥ 8.0 |
+| Cobertura, con ramas | 100 % | ≥ 90 % |
+| Complejidad ciclomática máxima | 5 | ≤ 10 |
+| Índice de mantenibilidad mínimo | 55.6 | ≥ 20 |
 
-5. **Application Factory** (`app/__init__.py`)
-   - create_app() pattern
-   - Blueprint registration
-   - Configuration
+Cómo se midió: [VALIDATION-REPORT.md](VALIDATION-REPORT.md).
 
-## Validaciones
+## Documentos
 
-### Email
-
-El email debe contener:
-- Texto antes del @
-- El símbolo @
-- Texto después del @
-- Un punto (.)
-
-Ejemplos válidos:
-- `juan.perez@email.com`
-- `user+tag@domain.co.uk`
-
-Ejemplos inválidos:
-- `invalid-email`
-- `@example.com`
-- `test@`
-
-### Campos Requeridos
-
-Al crear un contacto, todos los campos son requeridos:
-- `nombre`: string no vacío
-- `email`: string con formato válido
-- `telefono`: string no vacío
-
-## Decisiones de Diseño
-
-Ver `docs/architecture/ADR-001-flask-blueprint-architecture.md` para detalles sobre:
-- Por qué Flask Blueprints vs Flask-RESTX
-- Arquitectura en capas
-- In-memory database vs persistencia
-
-## Limitaciones Conocidas
-
-- **Base de datos**: Los datos se almacenan en memoria y se pierden al reiniciar
-- **Autenticación**: No implementada (fuera del alcance)
-- **Paginación**: No implementada para el listado de contactos
-- **Búsqueda**: No hay filtros o búsqueda de contactos
-
-## Próximos Pasos
-
-Para un entorno de producción, considerar:
-- [ ] Persistencia (SQLite, PostgreSQL, etc.)
-- [ ] Autenticación y autorización (JWT, OAuth2)
-- [ ] Paginación y filtros
-- [ ] Rate limiting
-- [ ] CORS configuration
-- [ ] Logging estructurado
-- [ ] Containerización (Docker)
-- [ ] CI/CD pipeline
-
-## Contribuir
-
-Este proyecto es un ejemplo del Claude Dev Kit framework. Para contribuir:
-
-1. Fork el repositorio
-2. Crear feature branch (`git checkout -b feature/nueva-funcionalidad`)
-3. Commit cambios (`git commit -m 'feat: agregar funcionalidad'`)
-4. Push a la rama (`git push origin feature/nueva-funcionalidad`)
-5. Abrir Pull Request
-
-## Licencia
-
-MIT
-
-## Contacto
-
-Para preguntas sobre el Claude Dev Kit framework, consultar la documentación principal en `/docs/`.
-
----
-
-**Generado con Claude Dev Kit** - Framework para desarrollo asistido con Claude Code
+- [Historia de usuario](historias-usuario/US-055.md)
+- [Plan de implementación](docs/planning/US-055-plan.md)
+- [Decisión de arquitectura](docs/architecture/ADR-001-flask-blueprint-architecture.md)
+- [Reporte de la historia](docs/reporting/US-055-report.md)
+- [Reporte de validación](VALIDATION-REPORT.md)
+- [Tutorial](../../../docs/examples/flask-rest-api-project.md)
+- [Guía de diseño del perfil](../../../skills/implement-us/guides/flask-rest.md)

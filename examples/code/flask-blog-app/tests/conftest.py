@@ -1,87 +1,48 @@
-"""Pytest configuration and fixtures for tests."""
+"""Fixtures shared by the tests of the web application."""
+from threading import Thread
+from unittest.mock import patch
+
 import pytest
-from app import create_app
-from app.database import db
+from werkzeug.serving import make_server
+
+from backend.blog_api import create_backend
+from webapp import create_app
+from webapp.api_client import APIClient
+from webapp.config import TestingConfig
 
 
 @pytest.fixture
 def app():
-    """
-    Create and configure a test Flask application.
-
-    Yields:
-        Flask application instance configured for testing
-    """
-    test_config = {
-        'TESTING': True,
-        'WTF_CSRF_ENABLED': False,
-        'SECRET_KEY': 'test-secret-key'
-    }
-
-    app = create_app(config=test_config)
-    yield app
+    """Web application for tests."""
+    return create_app(TestingConfig)
 
 
 @pytest.fixture
 def client(app):
-    """
-    Create a test client for the Flask application.
-
-    Args:
-        app: Flask application fixture
-
-    Yields:
-        Flask test client
-    """
+    """HTTP client of the web application."""
     return app.test_client()
 
 
-@pytest.fixture(autouse=True)
-def clean_database():
-    """
-    Automatically clear database before each test.
-
-    This fixture runs before every test to ensure a clean state.
-    """
-    db.clear()
-    yield
-    db.clear()
+@pytest.fixture
+def api():
+    """Double of the APIClient that the routes use."""
+    with patch('webapp.routes.APIClient', autospec=True) as api_class:
+        yield api_class.return_value
 
 
 @pytest.fixture
-def sample_post():
-    """
-    Create a sample post in the database.
-
-    Returns:
-        Post: Sample post instance
-    """
-    from app.models import Post
-    post = Post(
-        title="Sample Post",
-        content="This is sample content for testing purposes.",
-        author="Test Author"
-    )
-    return db.create(post)
+def backend_url():
+    """Address of a demo backend, running and empty."""
+    server = make_server('127.0.0.1', 0, create_backend())
+    thread = Thread(target=server.serve_forever, args=(0.01,))
+    thread.start()
+    yield f'http://127.0.0.1:{server.server_port}'
+    server.shutdown()
+    thread.join()
+    server.server_close()
 
 
 @pytest.fixture
-def multiple_posts():
-    """
-    Create multiple posts in the database.
-
-    Returns:
-        List[Post]: List of created posts
-    """
-    from app.models import Post
-    posts = []
-
-    for i in range(15):
-        post = Post(
-            title=f"Post {i+1}",
-            content=f"Content for post {i+1}. This is a test post.",
-            author=f"Author {i+1}"
-        )
-        posts.append(db.create(post))
-
-    return posts
+def api_client(backend_url):
+    """Real client, connected to the demo backend."""
+    return APIClient(backend_url, timeout=2)

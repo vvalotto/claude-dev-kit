@@ -1,96 +1,91 @@
-"""
-Vista de la calculadora - Interfaz gráfica PyQt6.
+"""Vista del panel: el display, los botones y las señales que emiten."""
 
-Este módulo define la interfaz de usuario siguiendo el patrón MVC.
-La vista solo se encarga de UI y emisión de señales.
-"""
-
-from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QGridLayout,
-    QLineEdit, QPushButton
-)
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import QGridLayout, QLineEdit, QPushButton, QVBoxLayout, QWidget
+
+from .modelo import CalculatorModelo
+
+# Etiqueta, fila, columna y columnas que ocupa
+_BUTTONS = [
+    ("7", 0, 0, 1), ("8", 0, 1, 1), ("9", 0, 2, 1), ("/", 0, 3, 1),
+    ("4", 1, 0, 1), ("5", 1, 1, 1), ("6", 1, 2, 1), ("*", 1, 3, 1),
+    ("1", 2, 0, 1), ("2", 2, 1, 1), ("3", 2, 2, 1), ("-", 2, 3, 1),
+    ("0", 3, 0, 1), (".", 3, 1, 1), ("=", 3, 2, 1), ("+", 3, 3, 1),
+    ("C", 4, 0, 4),
+]  # fmt: skip
 
 
 class CalculatorVista(QWidget):
-    """
-    Vista de la calculadora con botones y display.
+    """Panel de la calculadora.
 
     Signals:
-        button_clicked(str): Emitido cuando se presiona un botón
+        digit_signal(str): El usuario ingresó un dígito o el punto.
+        operation_signal(str): El usuario eligió una operación.
+        equals_signal(): El usuario pidió el resultado.
+        clear_signal(): El usuario pidió empezar de nuevo.
     """
 
-    # Señal para comunicar clicks de botones al controlador
-    button_clicked = pyqtSignal(str)
+    digit_signal = pyqtSignal(str)
+    operation_signal = pyqtSignal(str)
+    equals_signal = pyqtSignal()
+    clear_signal = pyqtSignal()
 
-    def __init__(self, parent=None):
-        """Inicializa la vista."""
-        super().__init__(parent)
-        self._init_ui()
-
-    def _init_ui(self):
-        """Construye la interfaz de usuario."""
-        self.setWindowTitle("Calculadora Simple")
-        self.setFixedSize(300, 400)
-
-        # Layout principal
-        main_layout = QVBoxLayout()
-        self.setLayout(main_layout)
-
-        # Display
-        self.display = QLineEdit()
-        self.display.setReadOnly(True)
-        self.display.setAlignment(Qt.AlignmentFlag.AlignRight)
-        self.display.setFont(QFont('Arial', 20))
-        self.display.setFixedHeight(50)
-        self.display.setText("0")
-        main_layout.addWidget(self.display)
-
-        # Grid de botones
-        buttons_layout = QGridLayout()
-        main_layout.addLayout(buttons_layout)
-
-        # Definir botones (label, row, col, rowspan, colspan)
-        buttons = [
-            ('7', 0, 0), ('8', 0, 1), ('9', 0, 2), ('/', 0, 3),
-            ('4', 1, 0), ('5', 1, 1), ('6', 1, 2), ('*', 1, 3),
-            ('1', 2, 0), ('2', 2, 1), ('3', 2, 2), ('-', 2, 3),
-            ('0', 3, 0), ('.', 3, 1), ('=', 3, 2), ('+', 3, 3),
-            ('C', 4, 0, 1, 4)  # Clear ocupa toda la fila
-        ]
-
-        # Crear botones
-        for button_def in buttons:
-            label = button_def[0]
-            row = button_def[1]
-            col = button_def[2]
-            rowspan = button_def[3] if len(button_def) > 3 else 1
-            colspan = button_def[4] if len(button_def) > 4 else 1
-
-            button = QPushButton(label)
-            button.setFont(QFont('Arial', 16))
-            button.setFixedHeight(60)
-
-            # Conectar señal
-            button.clicked.connect(lambda checked, l=label: self.button_clicked.emit(l))
-
-            buttons_layout.addWidget(button, row, col, rowspan, colspan)
-
-    def update_display(self, value: str):
-        """
-        Actualiza el valor mostrado en el display.
+    def __init__(self, parent: QWidget | None = None):
+        """Construye el panel.
 
         Args:
-            value: Valor a mostrar
+            parent: Widget que lo contiene.
         """
-        self.display.setText(value)
+        super().__init__(parent)
+        self.setWindowTitle("Calculadora Simple")
+        self.setFixedSize(300, 420)
 
-    def get_display_value(self) -> str:
-        """
-        Obtiene el valor actual del display.
+        self.display = QLineEdit(self)
+        self.display.setReadOnly(True)
+        self.display.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.display.setFont(QFont("Arial", 16))
+        self.display.setFixedHeight(50)
+        self.buttons = {label: self._create_button(label) for label, *_ in _BUTTONS}
 
-        Returns:
-            Valor del display
+        grid = QGridLayout()
+        for label, row, column, column_span in _BUTTONS:
+            grid.addWidget(self.buttons[label], row, column, 1, column_span)
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.display)
+        layout.addLayout(grid)
+
+    def update_from_model(self, modelo: CalculatorModelo) -> None:
+        """Muestra el estado del panel.
+
+        Args:
+            modelo: Estado a mostrar.
         """
-        return self.display.text()
+        self.display.setText(modelo.display)
+
+    def show_error(self, message: str) -> None:
+        """Muestra un error en el display.
+
+        Args:
+            message: Mensaje para el usuario.
+        """
+        self.display.setText(f"Error: {message}")
+
+    def _create_button(self, label: str) -> QPushButton:
+        """Crea un botón que emite la señal de su acción."""
+        button = QPushButton(label, self)
+        button.setFont(QFont("Arial", 16))
+        button.setFixedHeight(60)
+        button.clicked.connect(lambda: self._emit_action(label))
+        return button
+
+    def _emit_action(self, label: str) -> None:
+        """Traduce el botón presionado a la intención del usuario."""
+        if label == "=":
+            self.equals_signal.emit()
+        elif label == "C":
+            self.clear_signal.emit()
+        elif label in "+-*/":
+            self.operation_signal.emit(label)
+        else:
+            self.digit_signal.emit(label)

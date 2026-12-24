@@ -1,218 +1,101 @@
-# FastAPI TODO API
+# API de Tareas (TODO)
 
-Simple TODO API built with FastAPI, demonstrating the Claude Dev Kit framework with the **fastapi-rest** profile.
+Una API REST para gestionar tareas, hecha con FastAPI y SQLAlchemy asíncrono. Guarda los datos en SQLite y maneja el esquema con migraciones de Alembic.
 
-## Features
+Es el proyecto de ejemplo del perfil `fastapi-rest` de [Claude Dev Kit](../../../README.md).
 
-- ✅ **CRUD Operations**: Create, Read, Update, Delete tasks
-- ✅ **REST Architecture**: Layered architecture (Router → Service → Database)
-- ✅ **Pydantic Validation**: Request/response validation with Pydantic models
-- ✅ **Automatic Documentation**: Swagger UI and ReDoc
-- ✅ **Comprehensive Tests**: Unit tests + integration tests + BDD scenarios
-- ✅ **100% Type Hints**: Full type safety with Python type annotations
+## Qué hace
 
-## Architecture
+| Método | Ruta | Qué hace | Respuesta |
+|---|---|---|---|
+| GET | `/api/v1/tasks?skip=0&limit=100` | Lista las tareas, por páginas | 200 |
+| GET | `/api/v1/tasks/{id}` | Devuelve una tarea | 200, 404 |
+| POST | `/api/v1/tasks` | Crea una tarea | 201, 422 |
+| PUT | `/api/v1/tasks/{id}` | Reemplaza una tarea: lo que no se envía vuelve a su valor por defecto | 200, 404, 422 |
+| DELETE | `/api/v1/tasks/{id}` | Elimina una tarea | 204, 404 |
 
-```
-app/
-├── models/          # Pydantic schemas (TaskCreate, TaskUpdate, Task)
-├── routes/          # API endpoints (FastAPI routers)
-├── services/        # Business logic (TaskService)
-└── database.py      # In-memory database (TaskDatabase)
-```
+## Instalación
 
-### Layered Architecture
-
-1. **Router Layer** (`app/routes/tasks.py`): HTTP endpoints, validation, dependency injection
-2. **Service Layer** (`app/services/task_service.py`): Business logic, orchestration
-3. **Data Layer** (`app/database.py`): Data access (in-memory for demo)
-
-## Prerequisites
-
-- Python 3.10+
-- pip or uv
-
-## Installation
+Requiere Python 3.10 o superior.
 
 ```bash
-# Clone or navigate to this directory
 cd examples/code/fastapi-todo-api
-
-# Create virtual environment
 python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-
-# Install dependencies
+source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-## Running the API
+## Uso
+
+Creá la base de datos y levantá la API:
 
 ```bash
-# Development mode with auto-reload
-uvicorn main:app --reload
-
-# Production mode
-python main.py
+alembic upgrade head
+uvicorn app.main:app --reload
 ```
 
-The API will be available at:
-- **API**: http://localhost:8000
-- **Swagger UI**: http://localhost:8000/docs
-- **ReDoc**: http://localhost:8000/redoc
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/` | Root endpoint (welcome message) |
-| GET | `/tasks/` | Get all tasks |
-| GET | `/tasks/{id}` | Get task by ID |
-| POST | `/tasks/` | Create new task |
-| PUT | `/tasks/{id}` | Update task |
-| DELETE | `/tasks/{id}` | Delete task |
-
-## Example Usage
-
-### Create a Task
+En otra terminal:
 
 ```bash
-curl -X POST http://localhost:8000/tasks/ \
+curl -X POST http://localhost:8000/api/v1/tasks \
   -H "Content-Type: application/json" \
-  -d '{"title": "Comprar leche", "description": "Ir al supermercado"}'
+  -d '{"title": "Comprar leche"}'
+# {"id":1,"title":"Comprar leche","description":null,"completed":false}
+
+curl http://localhost:8000/api/v1/tasks
+# {"items":[{"id":1,...}],"total":1,"skip":0,"limit":100}
 ```
 
-Response:
-```json
-{
-  "id": 1,
-  "title": "Comprar leche",
-  "description": "Ir al supermercado",
-  "completed": false
-}
+La documentación interactiva está en <http://localhost:8000/docs>. Para usar otra base, definí `DATABASE_URL` (por defecto, `sqlite+aiosqlite:///./todo.db`).
+
+## Estructura
+
+```
+app/
+├── main.py                    # aplicación y prefijo /api/v1
+├── api/tasks/                 # todo lo de tareas, junto
+│   ├── router.py              # HTTP: un llamado al servicio por endpoint
+│   ├── service.py             # casos de uso, sin HTTP
+│   ├── repository.py          # consultas, sin commit
+│   ├── models.py              # tabla tasks (SQLAlchemy)
+│   ├── schemas.py             # lo que entra y sale (Pydantic)
+│   ├── dependencies.py        # sesión → repositorio → servicio
+│   └── exceptions.py          # TaskNotFoundError
+├── core/                      # configuración y excepciones → HTTP
+└── db/                        # sesión, base declarativa y migraciones
+tests/
+├── unit/tasks/                # servicio (con doble del repositorio) y schemas
+├── integration/               # API, repositorio y migraciones, con SQLite real
+├── features/                  # escenarios Gherkin
+└── step_defs/
 ```
 
-### Get All Tasks
+La dependencia va en un solo sentido: `router` → `service` → `repository`. El servicio no sabe que existe HTTP: si una tarea no está, lanza `TaskNotFoundError`, y `core/exception_handlers.py` la convierte en un 404. El repositorio nunca hace `commit`: la transacción es de `get_db`, una por request.
+
+## Tests
 
 ```bash
-curl http://localhost:8000/tasks/
+pytest                      # todos: 49
+pytest tests/unit           # unitarios: 18
+pytest tests/integration    # integración: 25
+pytest tests/step_defs      # BDD: 6
 ```
 
-### Update Task
+## Calidad
 
-```bash
-curl -X PUT http://localhost:8000/tasks/1 \
-  -H "Content-Type: application/json" \
-  -d '{"completed": true}'
-```
+| Métrica | Resultado | Umbral |
+|---|---|---|
+| Pylint | 9.79 | ≥ 8.0 |
+| Cobertura, con ramas | 100 % | ≥ 90 % |
+| Complejidad ciclomática máxima | 2 | ≤ 10 |
+| Índice de mantenibilidad mínimo | 56.6 | ≥ 20 |
 
-### Delete Task
+Cómo se midió: [VALIDATION-REPORT.md](VALIDATION-REPORT.md).
 
-```bash
-curl -X DELETE http://localhost:8000/tasks/1
-```
+## Documentos
 
-## Running Tests
-
-```bash
-# All tests (unit + integration + BDD)
-pytest
-
-# With coverage report
-pytest --cov=app --cov-report=term-missing
-
-# Only unit tests
-pytest tests/test_task_service.py
-
-# Only integration tests
-pytest tests/test_endpoints.py
-
-# Only BDD tests
-pytest features/steps/
-
-# Verbose output
-pytest -v
-```
-
-**Test Results:** 29 tests passing (23 unit/integration + 6 BDD) with 98% coverage in 0.8 seconds.
-
-## Test Coverage
-
-The project includes comprehensive tests:
-
-- ✅ **Unit Tests** (`tests/test_task_service.py`): 10 tests for TaskService logic
-- ✅ **Integration Tests** (`tests/test_endpoints.py`): 13 tests for API endpoints
-- ✅ **BDD Scenarios** (`features/tasks.feature`): 6 Gherkin scenarios with pytest-bdd
-
-**Actual Coverage:** 98% (29 tests passing)
-
-## Code Quality
-
-```bash
-# Run pylint
-pylint app/
-
-# Check cyclomatic complexity
-radon cc app/ -a
-
-# Check maintainability index
-radon mi app/
-```
-
-## Project Structure
-
-```
-fastapi-todo-api/
-├── main.py                    # FastAPI app entry point
-├── app/
-│   ├── __init__.py
-│   ├── models/
-│   │   ├── __init__.py
-│   │   └── task.py           # Pydantic models
-│   ├── routes/
-│   │   ├── __init__.py
-│   │   └── tasks.py          # API endpoints
-│   ├── services/
-│   │   ├── __init__.py
-│   │   └── task_service.py   # Business logic
-│   └── database.py           # In-memory database
-├── tests/
-│   ├── __init__.py
-│   ├── conftest.py           # Test fixtures
-│   ├── test_task_service.py  # Unit tests
-│   └── test_endpoints.py     # Integration tests
-├── features/
-│   ├── __init__.py
-│   ├── tasks.feature         # BDD scenarios
-│   └── steps/
-│       ├── __init__.py
-│       └── task_steps.py     # Step definitions
-├── requirements.txt
-├── pytest.ini
-└── README.md
-```
-
-## Next Steps
-
-To extend this API:
-
-1. **Add Database Persistence**: Replace in-memory database with SQLAlchemy + PostgreSQL
-2. **Add Authentication**: Implement JWT authentication with fastapi-users
-3. **Add Filtering/Pagination**: Add query parameters for filtering and pagination
-4. **Add Validation**: Add more complex business rules
-5. **Add Background Tasks**: Use FastAPI BackgroundTasks for async operations
-6. **Add Caching**: Implement Redis caching for better performance
-
-## Generated with Claude Dev Kit
-
-This project was generated using the [Claude Dev Kit](https://github.com/vvalotto/claude-dev-kit) framework with the **fastapi-rest** profile.
-
-The framework provides:
-- ✅ Architecture templates (layered, clean architecture)
-- ✅ Testing patterns (unit, integration, BDD)
-- ✅ Quality gates (pylint, coverage, complexity)
-- ✅ Best practices for FastAPI development
-
-## License
-
-MIT License
+- [Historia de usuario](historias-usuario/US-002.md)
+- [Plan de implementación](docs/planning/US-002-plan.md)
+- [Reporte de validación](VALIDATION-REPORT.md)
+- [Tutorial](../../../docs/examples/fastapi-project.md)
+- [Guía de diseño del perfil](../../../skills/implement-us/guides/fastapi-rest.md)

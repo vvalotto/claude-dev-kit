@@ -1,104 +1,82 @@
-# Calculadora PyQt6 MVC - Ejemplo Real del Claude Dev Kit
+# Calculadora PyQt6
 
-✅ **Este proyecto fue generado usando el Claude Dev Kit framework**
+Una calculadora de escritorio hecha con PyQt6 y el patrón MVC. Las cuentas están en un servicio que no conoce Qt.
 
-## 🎯 Descripción
+Es el proyecto de ejemplo del perfil `pyqt-mvc` de [Claude Dev Kit](../../../README.md).
 
-Calculadora simple implementada siguiendo el patrón MVC con PyQt6, generada completamente usando el perfil `pyqt-mvc` del Claude Dev Kit.
+## Qué hace
 
-**Historia de Usuario:** US-001 - Calculadora Simple
+- Suma, resta, multiplica y divide, y encadena operaciones: `5 + 3 - 2 =` da `6`.
+- Opera en base decimal: `0.1 + 0.2` da `0.3`.
+- Dividir por cero muestra un error en el display, y se puede seguir escribiendo.
+- `C` empieza de nuevo.
 
-## 📊 Métricas de Generación
+## Instalación
 
-- **Tiempo total:** ~81 minutos
-- **Código generado:** 4 archivos (~500 líneas)
-- **Tests generados:** 2 archivos (~150 líneas)
-- **Documentación:** 3 archivos
-
-## 🏗️ Arquitectura
-
-Siguiendo el perfil `pyqt-mvc`:
-
-```
-app/presentacion/paneles/calculator/
-├── modelo.py          # CalculatorModelo (dataclass frozen)
-├── vista.py           # CalculatorVista (QWidget)
-└── controlador.py     # CalculatorControlador
-```
-
-**Patrón MVC:**
-- **Modelo:** Inmutable (dataclass frozen=True), solo datos y lógica matemática
-- **Vista:** QWidget con señales PyQt, solo UI
-- **Controlador:** Coordina M-V, lógica de negocio
-
-## 🚀 Instalación y Ejecución
+Requiere Python 3.10 o superior.
 
 ```bash
-# Crear entorno virtual
+cd examples/code/pyqt-calculator
 python -m venv venv
 source venv/bin/activate  # Windows: venv\Scripts\activate
-
-# Instalar dependencias
 pip install -r requirements.txt
+```
 
-# Ejecutar calculadora
+## Uso
+
+```bash
 python main.py
 ```
 
-## 🧪 Tests
+Los tests no necesitan pantalla: `tests/conftest.py` usa el modo `offscreen` de Qt.
 
-```bash
-# Todos los tests
-pytest tests/ -v
+## Estructura
 
-# Con cobertura
-pytest tests/ --cov=app --cov-report=term-missing
-
-# Solo unitarios
-pytest tests/unit/ -v
+```
+main.py                            # abre la ventana
+app/
+├── dominio/calculator/
+│   └── service.py                 # cómo se escribe un número y cómo se opera
+└── presentacion/
+    ├── factory.py                 # crear_calculator(): une las piezas
+    └── paneles/calculator/
+        ├── modelo.py              # estado del panel, inmutable
+        ├── vista.py               # display, botones y señales
+        └── controlador.py         # señales → servicio → vista
+tests/
+├── unit/dominio/                  # el servicio, sin Qt
+├── unit/calculator/               # modelo, vista y controlador, por separado
+├── integration/calculator/        # el panel completo, desde los botones
+├── features/
+└── step_defs/
 ```
 
-## 📋 Archivos Generados por el Framework
+Cada pieza tiene un límite. La **Vista** no decide: emite una señal con lo que el usuario quiso hacer (`digit_signal`, `operation_signal`, `equals_signal`, `clear_signal`). El **Controlador** no calcula: le pide el resultado al servicio. El **Modelo** no cambia: cada paso crea uno nuevo. Y la **Factory** es el único lugar que las conecta. No hay Coordinator porque hay un solo panel.
 
-### Fase 1 - BDD
-- ✅ `tests/bdd/US-001.feature` (6 escenarios Gherkin)
+## Tests
 
-### Fase 2 - Planning
-- ✅ `docs/planning/US-001-plan.md`
+```bash
+pytest                      # todos: 68
+pytest tests/unit           # unitarios: 47
+pytest tests/integration    # integración: 15
+pytest tests/step_defs      # BDD: 6
+```
 
-### Fase 3 - Implementación
-- ✅ `app/presentacion/paneles/calculator/modelo.py`
-- ✅ `app/presentacion/paneles/calculator/vista.py`
-- ✅ `app/presentacion/paneles/calculator/controlador.py`
-- ✅ `main.py`
+## Calidad
 
-### Fase 4 - Tests Unitarios
-- ✅ `tests/unit/test_calculator_modelo.py`
-- ✅ `tests/unit/test_calculator_controlador.py`
+| Métrica | Resultado | Umbral |
+|---|---|---|
+| Pylint | 9.92 | ≥ 8.0 |
+| Cobertura, con ramas | 100 % | ≥ 90 % |
+| Complejidad ciclomática máxima | 5 | ≤ 10 |
+| Índice de mantenibilidad mínimo | 73.3 | ≥ 20 |
 
-### Configuración
-- ✅ `requirements.txt`
-- ✅ Estructura MVC según perfil pyqt-mvc
+Cómo se midió: [VALIDATION-REPORT.md](VALIDATION-REPORT.md).
 
-## 🎓 Aprendizajes del Framework
+## Documentos
 
-1. **Estructura consistente:** Todos los proyectos PyQt siguen la misma organización
-2. **Modelos inmutables:** dataclass frozen=True fuerza buenas prácticas
-3. **Separación MVC estricta:** Responsabilidades claras
-4. **Tests desde el inicio:** No como afterthought
-5. **Documentación automática:** Plan y reportes generados
-
-## 🔗 Claude Dev Kit
-
-Este proyecto demuestra el uso real del framework:
-- Perfil usado: `pyqt-mvc`
-- Templates aplicados: BDD, planning
-- Quality gates: Pylint >= 8.0, Coverage >= 90%
-
-**Repositorio:** https://github.com/vvalotto/claude-dev-kit
-
----
-
-**Generado con:** Claude Dev Kit v1.0
-**Fecha:** 2026-02-16
-**Tiempo total:** ~81 minutos
+- [Historia de usuario](historias-usuario/US-001.md)
+- [Plan de implementación](docs/planning/US-001-plan.md)
+- [Reporte de validación](VALIDATION-REPORT.md)
+- [Tutorial](../../../docs/examples/pyqt-project.md)
+- [Guía de diseño del perfil](../../../skills/implement-us/guides/pyqt-mvc.md)

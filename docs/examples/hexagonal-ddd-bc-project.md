@@ -39,7 +39,7 @@ aisladas de cualquier framework o mecanismo de persistencia.
 Aprenderás:
 - ✅ Cómo el skill `/implement-us` aplica el orden de implementación
   obligatorio de DDD: ValueObjects → DomainEvents → AggregateRoot → Ports →
-  CommandHandlers → QueryHandlers → Repositories → ApiRouter
+  CommandHandlers → QueryHandlers → Repositories → ApiRouter → Bootstrap
 - ✅ Cómo mantener `domain/` completamente aislado de infraestructura y
   framework HTTP
 - ✅ Cómo expresar una invariante de negocio real (no-solapamiento de
@@ -48,10 +48,11 @@ Aprenderás:
   integración sobre infrastructure/api, BDD sobre el flujo HTTP completo
 
 Al finalizar, tendrás un BC funcional con:
-- 1 AggregateRoot, 2 ValueObjects, 1 DomainEvent, 1 Port, 1 CommandHandler,
-  1 QueryHandler, 1 Repository y 1 ApiRouter
-- Suite completa de tests (39 tests: unitarios, integración, BDD)
-- Código que supera los quality gates del perfil (Pylint 9.60/10, Coverage 100%
+- 1 AggregateRoot, 2 ValueObjects, 1 DomainEvent, 2 Ports, 1 CommandHandler,
+  1 QueryHandler, 1 Repository, 1 publicador de eventos, 1 ApiRouter y el
+  `bootstrap.py` que los une
+- Suite completa de tests (43 tests: unitarios, integración, BDD)
+- Código que supera los quality gates del perfil (Pylint 9.41/10, Coverage 100%
   en `domain/` + `application/`)
 
 El proyecto de ejemplo completo está en
@@ -193,19 +194,20 @@ de entrada el esqueleto completo del BC `reservas`:
 ```bash
 mkdir -p src/reservas/domain/{aggregates,value_objects,events,ports}
 mkdir -p src/reservas/application/{commands,queries}
-mkdir -p src/reservas/infrastructure/repositories
+mkdir -p src/reservas/infrastructure/{repositories,events}
 mkdir -p src/reservas/api
 mkdir -p tests/unit/reservas tests/integration/reservas
-mkdir -p features/steps
+mkdir -p tests/features tests/step_defs
 
 # __init__.py en cada paquete
-find src tests features -type d -exec touch {}/__init__.py \;
+find src/reservas tests -type d -exec touch {}/__init__.py \;
 ```
 
 **Estructura del proyecto:**
 
 ```
 reservas-hexagonal/
+├── src/bootstrap.py             ← Único lugar que une las capas
 ├── src/reservas/
 │   ├── domain/                  ← Sin dependencias externas
 │   │   ├── aggregates/
@@ -216,14 +218,14 @@ reservas-hexagonal/
 │   │   ├── commands/
 │   │   └── queries/
 │   ├── infrastructure/           ← Implementa los Ports
-│   │   └── repositories/
-│   └── api/                      ← Importa application/, nunca domain/
+│   │   ├── repositories/
+│   │   └── events/
+│   └── api/                      ← Importa solo application/
 ├── tests/
 │   ├── unit/reservas/
-│   └── integration/reservas/
-├── features/
-│   └── steps/
-├── main.py
+│   ├── integration/reservas/
+│   ├── features/
+│   └── step_defs/
 ├── requirements.txt
 └── pytest.ini
 ```
@@ -232,11 +234,11 @@ reservas-hexagonal/
 
 ```ini
 [pytest]
-pythonpath = . src
+pythonpath = src
 
-testpaths = tests features/steps
+testpaths = tests
 
-python_files = test_*.py *_steps.py
+python_files = test_*.py
 python_classes = Test*
 python_functions = test_*
 
@@ -250,17 +252,15 @@ addopts =
     -v
     --tb=short
     --strict-markers
-    --cov=src/reservas
-    --cov-report=term-missing
 
-bdd_features_base_dir = features/
+bdd_features_base_dir = tests/features/
 ```
 
-> **📌 Nota:** `pythonpath = . src` es lo que permite importar `from
+> **📌 Nota:** `pythonpath = src` es lo que permite importar `from
 > reservas.domain...` en vez de `from src.reservas.domain...` — el código
 > vive en `src/` pero se importa como si `src/` fuera la raíz. `pytest` lo
-> resuelve solo; para correr `uvicorn` fuera de pytest vas a necesitar
-> `PYTHONPATH=src` explícito (ver [Validación Final](#validación-final)).
+> resuelve solo; a `uvicorn` se le indica con
+> `--app-dir src` (ver [Validación Final](#validación-final)).
 
 ---
 
@@ -423,7 +423,7 @@ Feature: Reserva de un recurso (US-070)
 ```
 
 El feature completo (5 escenarios) está en
-[`features/reservas.feature`](../../examples/code/reservas-hexagonal/features/reservas.feature).
+[`tests/features/US-070-reserva-de-un-recurso.feature`](../../examples/code/reservas-hexagonal/tests/features/US-070-reserva-de-un-recurso.feature).
 
 **Interacción:**
 - Claude te muestra los escenarios generados
@@ -438,7 +438,7 @@ El feature completo (5 escenarios) está en
 **Qué hace el framework:**
 - 🏗️ Lee `component_structure.bc_feature.implementation_order` del perfil:
   `ValueObjects → DomainEvents → AggregateRoot → Ports → CommandHandlers →
-  QueryHandlers → Repositories → ApiRouter`
+  QueryHandlers → Repositories → ApiRouter → Bootstrap`
 - 📊 Genera un plan de tareas en ese orden exacto — **no es negociable**: cada
   elemento depende del anterior
 - 🎯 Identifica las rutas canónicas de cada componente según
@@ -448,7 +448,7 @@ El feature completo (5 escenarios) está en
 - Orden de implementación: el mismo que dicta el perfil
 - Componentes principales: `Reserva` (Aggregate), `FechaReserva` +
   `RangoHorario` (ValueObjects), `ReservaCreada` (DomainEvent),
-  `ReservaRepository` (Port), `CrearReservaHandler` (Command),
+  `ReservaRepository` y `PublicadorEventos` (Ports), `CrearReservaHandler` (Command),
   `ObtenerReservaHandler` (Query), `ReservaRepositoryMemoria` (Repository)
 - Decisión de diseño no trivial: **repositorio en memoria en vez de SQL** —
   mantiene el foco en la arquitectura hexagonal; el `Port` es lo importante,
@@ -488,15 +488,19 @@ from datetime import date
 class FechaReserva:
     """Fecha en la que se realiza una reserva.
 
-    Inmutable y con validación propia: no acepta fechas pasadas.
+    Inmutable. No sabe qué día es hoy: quien necesite compararla con el
+    presente le pasa el día.
     """
 
     valor: date
 
-    def __post_init__(self) -> None:
-        if self.valor < date.today():
-            raise ValueError("La fecha de reserva no puede ser en el pasado")
+    def es_anterior_a(self, dia: date) -> bool:
+        return self.valor < dia
 ```
+
+El dominio no consulta el reloj (Regla 1 de la guía del perfil). Si
+`FechaReserva` llamara a `date.today()`, sus tests dependerían del día en que
+corren.
 
 ```python
 # src/reservas/domain/value_objects/rango_horario.py
@@ -532,7 +536,7 @@ class ReservaCreada:
     fecha: date
     hora_inicio: time
     hora_fin: time
-    ocurrido_en: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    ocurrido_en: datetime
 ```
 
 #### Paso 4: AggregateRoot
@@ -543,13 +547,17 @@ class Reserva:
     """Aggregate Root: encapsula las invariantes de una reserva."""
 
     @classmethod
-    def crear(cls, recurso_id, fecha, horario, cliente_nombre) -> "Reserva":
-        reserva = cls(reserva_id=str(uuid.uuid4()), recurso_id=recurso_id,
+    def crear(cls, reserva_id, recurso_id, fecha, horario, cliente_nombre,
+              ahora) -> "Reserva":
+        if fecha.es_anterior_a(ahora.date()):
+            raise ValueError("La fecha de reserva no puede ser en el pasado")
+
+        reserva = cls(reserva_id=reserva_id, recurso_id=recurso_id,
                       fecha=fecha, horario=horario, cliente_nombre=cliente_nombre)
         reserva._eventos.append(ReservaCreada(
             reserva_id=reserva.id, recurso_id=recurso_id,
             fecha=fecha.valor, hora_inicio=horario.hora_inicio,
-            hora_fin=horario.hora_fin,
+            hora_fin=horario.hora_fin, ocurrido_en=ahora,
         ))
         return reserva
 
@@ -559,9 +567,11 @@ class Reserva:
 
 El aggregate delega la comparación de solapamiento al ValueObject
 (`self.horario.se_solapa_con(horario)`) — el aggregate solo decide **cuándo**
-aplica esa comparación (misma fecha), no **cómo** se calcula.
+aplica esa comparación (misma fecha), no **cómo** se calcula. El id y la hora
+actual llegan de afuera: la regla "no se reserva en el pasado" es del dominio,
+pero saber qué hora es no lo es.
 
-#### Paso 5: Port
+#### Paso 5: Ports
 
 ```python
 # src/reservas/domain/ports/reserva_repository.py
@@ -578,6 +588,8 @@ class ReservaRepository(ABC):
     def existe_solapamiento(self, recurso_id, fecha, horario) -> bool: ...
 ```
 
+El segundo puerto, `PublicadorEventos`, tiene un solo método: `publicar(evento)`.
+
 Este es el límite exacto del hexágono para este BC: todo lo que está antes
 (`domain/`) no sabe que existe una base de datos; todo lo que está después
 (`infrastructure/`) implementa este contrato sin saber de reglas de negocio.
@@ -589,18 +601,28 @@ Este es el límite exacto del hexágono para este BC: todo lo que está antes
 class CrearReservaHandler:
     """Sin lógica de negocio propia — delega al aggregate."""
 
+    def __init__(self, repository, publicador, reloj, nuevo_id) -> None: ...
+
     def handle(self, comando: CrearReservaComando) -> str:
         fecha = FechaReserva(comando.fecha)
         horario = RangoHorario(comando.hora_inicio, comando.hora_fin)
 
+        reserva = Reserva.crear(reserva_id=self._nuevo_id(),
+                                recurso_id=comando.recurso_id, fecha=fecha,
+                                horario=horario, cliente_nombre=comando.cliente_nombre,
+                                ahora=self._reloj())
+
         if self._repository.existe_solapamiento(comando.recurso_id, fecha, horario):
             raise ReservaSolapadaError(...)
 
-        reserva = Reserva.crear(recurso_id=comando.recurso_id, fecha=fecha,
-                                 horario=horario, cliente_nombre=comando.cliente_nombre)
         self._repository.guardar(reserva)
+        for evento in reserva.eventos_pendientes():
+            self._publicador.publicar(evento)
         return reserva.id
 ```
+
+Los eventos se publican **después** de guardar: si guardar falla, nadie se
+entera de una reserva que no existe.
 
 #### Paso 7: QueryHandler
 
@@ -609,10 +631,10 @@ class CrearReservaHandler:
 class ObtenerReservaHandler:
     """Lee del repositorio y traduce a DTO. Sin side effects."""
 
-    def handle(self, query: ObtenerReservaQuery) -> Optional[ReservaDTO]:
+    def handle(self, query: ObtenerReservaQuery) -> ReservaDTO:
         reserva = self._repository.obtener_por_id(query.reserva_id)
         if reserva is None:
-            return None
+            raise ReservaNoEncontradaError(...)
         return ReservaDTO(id=reserva.id, recurso_id=reserva.recurso_id, ...)
 ```
 
@@ -639,21 +661,50 @@ class ReservaRepositoryMemoria(ReservaRepository):
 
 ```python
 # src/reservas/api/router.py
-@router.post("/", status_code=201)
-def crear_reserva(request: CrearReservaRequest, repository: RepositoryDep) -> dict:
-    handler = CrearReservaHandler(repository)
-    try:
-        reserva_id = handler.handle(CrearReservaComando(...))
-    except ReservaSolapadaError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
-    return {"id": reserva_id}
+from reservas.application.commands.crear_reserva_handler import (
+    CrearReservaComando, CrearReservaHandler, ReservaSolapadaError)
+
+
+def crear_router(crear: CrearReservaHandler, obtener: ObtenerReservaHandler) -> APIRouter:
+    router = APIRouter(prefix="/reservas", tags=["reservas"])
+
+    @router.post("/", status_code=201)
+    def crear_reserva(request: CrearReservaRequest) -> dict:
+        try:
+            reserva_id = crear.handle(CrearReservaComando(**request.model_dump()))
+        except ReservaSolapadaError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        return {"id": reserva_id}
+    ...
+    return router
 ```
+
+El router importa **solo** `application/`. El error `ReservaSolapadaError` se
+define en `domain/`, pero el módulo del handler lo expone como parte de su
+contrato, así que el router no necesita conocer el dominio.
 
 El router traduce las excepciones de dominio/aplicación a códigos HTTP
 (`ReservaSolapadaError` → 409, `ValueError` de invariante → 422) — es la
 única capa que conoce HTTP.
+
+#### Paso 10: Bootstrap
+
+```python
+# src/bootstrap.py
+def crear_app(reloj: Callable[[], datetime] = _ahora) -> FastAPI:
+    repository = ReservaRepositoryMemoria()
+    crear = CrearReservaHandler(repository, PublicadorEventosLog(), reloj, _nuevo_id)
+    obtener = ObtenerReservaHandler(repository)
+
+    app = FastAPI(title="Reservas API", version="1.0.0")
+    app.include_router(crear_router(crear, obtener))
+    return app
+```
+
+Es el único archivo que conoce todas las capas. Cambiar la memoria por una base
+de datos es cambiar una línea acá.
 
 **Archivos creados:**
 ```
@@ -662,19 +713,22 @@ src/reservas/domain/value_objects/rango_horario.py
 src/reservas/domain/events/reserva_creada.py
 src/reservas/domain/aggregates/reserva.py
 src/reservas/domain/ports/reserva_repository.py
+src/reservas/domain/ports/publicador_eventos.py
 src/reservas/domain/errors.py
 src/reservas/application/commands/crear_reserva_handler.py
 src/reservas/application/queries/obtener_reserva_handler.py
 src/reservas/infrastructure/repositories/reserva_repository_memoria.py
+src/reservas/infrastructure/events/publicador_eventos_log.py
 src/reservas/api/router.py
-main.py
+src/bootstrap.py
 ```
 
 **Características del Código:**
 - ✅ Sigue estrictamente `domain → application → infrastructure → api`
 - ✅ Type hints completos en todas las firmas
 - ✅ Cero imports de `infrastructure/` o `api/` dentro de `domain/`
-- ✅ Preparado para testing (repositorio inyectado, no global oculto)
+- ✅ `api/` no importa `domain/` ni `infrastructure/`
+- ✅ Preparado para testing (repositorio, reloj e ids inyectados)
 
 ---
 
@@ -683,8 +737,9 @@ main.py
 **Qué hace el framework:**
 - 🔬 Genera tests unitarios sobre `domain/` y `application/` (el scope que
   cuenta para el quality gate de coverage de este perfil)
-- 🎯 Un test double liviano (`ReservaRepositoryMemoria`) sirve como
-  repositorio de test para los Handlers — no hace falta mockear framework
+- 🎯 Los Handlers se prueban aislados, con dobles de sus puertos
+  (`create_autospec(ReservaRepository)`): el repositorio real se prueba en la
+  Fase 5
 
 **Ejemplo de Test (ValueObject):**
 
@@ -704,12 +759,14 @@ class TestSolapamiento:
 
 ```python
 # tests/unit/reservas/test_crear_reserva_handler.py
-def test_rechaza_solapamiento_mismo_recurso_y_horario(self, repository):
-    handler = CrearReservaHandler(repository)
-    handler.handle(_comando())
+def test_rechaza_una_reserva_solapada(self, handler, repository, publicador):
+    repository.existe_solapamiento.return_value = True
 
     with pytest.raises(ReservaSolapadaError):
-        handler.handle(_comando(cliente_nombre="Otro cliente"))
+        handler.handle(_comando())
+
+    repository.guardar.assert_not_called()
+    publicador.publicar.assert_not_called()
 ```
 
 **Ejecución:**
@@ -725,19 +782,19 @@ tests/unit/reservas/test_crear_reserva_handler.py ....                 [ ... ]
 tests/unit/reservas/test_fecha_reserva.py .....                        [ ... ]
 tests/unit/reservas/test_obtener_reserva_handler.py ..                 [ ... ]
 tests/unit/reservas/test_rango_horario.py .......                     [ ... ]
-tests/unit/reservas/test_reserva.py .........                         [ ... ]
+tests/unit/reservas/test_reserva.py ...........                       [ ... ]
 
-25 passed in 0.XXs
+29 passed in 0.XXs
 
 Name                                                            Stmts   Miss  Cover
 ---------------------------------------------------------------------------------
-src/reservas/domain/aggregates/reserva.py                          35      0   100%
-src/reservas/domain/value_objects/fecha_reserva.py                 12      0   100%
+src/reservas/domain/aggregates/reserva.py                          37      0   100%
+src/reservas/domain/value_objects/fecha_reserva.py                  9      0   100%
 src/reservas/domain/value_objects/rango_horario.py                 13      0   100%
-src/reservas/application/commands/crear_reserva_handler.py         26      0   100%
+src/reservas/application/commands/crear_reserva_handler.py         33      0   100%
 src/reservas/application/queries/obtener_reserva_handler.py        25      0   100%
 ---------------------------------------------------------------------------------
-TOTAL                                                              100+     0   100%
+TOTAL                                                              146      0   100%
 ```
 
 **Archivos creados:**
@@ -756,9 +813,8 @@ tests/unit/reservas/test_obtener_reserva_handler.py
 **Qué hace el framework:**
 - 🌐 Genera tests que validan `infrastructure/` (Repository real, no un
   test double) y `api/` end-to-end (request HTTP real vía `TestClient`)
-- 🎭 Usa `dependency_overrides` de FastAPI para inyectar un repositorio en
-  memoria aislado por test — mismo patrón que usan los ejemplos
-  `fastapi-rest` de este repositorio
+- 🎭 Cada test arma su propia app con `crear_app()`: repositorio vacío y reloj
+  fijo, sin reemplazar dependencias globales
 
 **Ejemplo de Test (Repository real):**
 
@@ -766,9 +822,10 @@ tests/unit/reservas/test_obtener_reserva_handler.py
 # tests/integration/reservas/test_reserva_repository_memoria.py
 def test_existe_solapamiento_ignora_reservas_canceladas(self, repository):
     """Una reserva cancelada no debe bloquear el mismo horario."""
-    reserva = Reserva.crear(recurso_id="mesa-1", fecha=_fecha_futura(),
-                             horario=RangoHorario(time(10, 0), time(11, 0)),
-                             cliente_nombre="Ana")
+    reserva = Reserva.crear(reserva_id="reserva-1", recurso_id="mesa-1",
+                            fecha=_fecha_futura(),
+                            horario=RangoHorario(time(10, 0), time(11, 0)),
+                            cliente_nombre="Ana", ahora=AHORA)
     reserva.cancelar()
     repository.guardar(reserva)
 
@@ -783,11 +840,8 @@ def test_existe_solapamiento_ignora_reservas_canceladas(self, repository):
 # tests/integration/reservas/test_api_reservas.py
 @pytest.fixture
 def client():
-    repository = ReservaRepositoryMemoria()
-    app.dependency_overrides[get_repository] = lambda: repository
-    with TestClient(app) as test_client:
+    with TestClient(crear_app(reloj=lambda: AHORA)) as test_client:
         yield test_client
-    app.dependency_overrides.clear()
 
 
 def test_crear_reserva_solapada_devuelve_409(self, client):
@@ -815,14 +869,13 @@ tests/integration/reservas/test_api_reservas.py
 **Qué hace el framework:**
 - 🥒 Genera step definitions para el `.feature` de Fase 1, con keywords en
   inglés (`given/when/then` de `pytest_bdd`) y texto en español
-- 🔗 Reutiliza el mismo patrón de `client` + `dependency_overrides` de Fase 5
+- 🔗 Reutiliza el mismo patrón de `client` + `crear_app()` de Fase 5
 
 **Ejemplo de Step Definitions:**
 
 ```python
-# features/steps/reserva_steps.py
-FEATURE_FILE = os.path.join(os.path.dirname(__file__), "..", "reservas.feature")
-scenarios(FEATURE_FILE)
+# tests/step_defs/test_reserva_de_un_recurso_steps.py
+scenarios("US-070-reserva-de-un-recurso.feature")
 
 _FECHAS_RELATIVAS = {
     "hoy": lambda: date.today(),
@@ -858,25 +911,25 @@ def verificar_status(context, status):
 **Ejecución:**
 
 ```bash
-pytest features/steps/ -v
+pytest tests/step_defs/ -v
 ```
 
 **Output Esperado:**
 
 ```
-features/steps/reserva_steps.py::test_crear_una_reserva_exitosamente PASSED
-features/steps/reserva_steps.py::test_rechazar_una_reserva_solapada_con_otra_existente PASSED
-features/steps/reserva_steps.py::test_permitir_reservar_el_mismo_recurso_en_un_horario_distinto PASSED
-features/steps/reserva_steps.py::test_rechazar_una_reserva_con_fecha_pasada PASSED
-features/steps/reserva_steps.py::test_consultar_una_reserva_inexistente PASSED
+tests/step_defs/test_reserva_de_un_recurso_steps.py::test_crear_una_reserva_exitosamente PASSED
+tests/step_defs/test_reserva_de_un_recurso_steps.py::test_rechazar_una_reserva_solapada_con_otra_existente PASSED
+tests/step_defs/test_reserva_de_un_recurso_steps.py::test_permitir_reservar_el_mismo_recurso_en_un_horario_distinto PASSED
+tests/step_defs/test_reserva_de_un_recurso_steps.py::test_rechazar_una_reserva_con_fecha_pasada PASSED
+tests/step_defs/test_reserva_de_un_recurso_steps.py::test_consultar_una_reserva_inexistente PASSED
 
 5 passed
 ```
 
 **Archivos creados:**
 ```
-features/reservas.feature
-features/steps/reserva_steps.py
+tests/features/US-070-reserva-de-un-recurso.feature
+tests/step_defs/test_reserva_de_un_recurso_steps.py
 ```
 
 ---
@@ -913,10 +966,10 @@ pytest --cov=src/reservas/domain --cov=src/reservas/application --cov-fail-under
 **Output Esperado:**
 
 ```
-Your code has been rated at 9.60/10
+Your code has been rated at 9.41/10
 
 42 blocks (classes, functions, methods) analyzed.
-Average complexity: A (1.62)
+Average complexity: A (1.64)
 
 TOTAL   100%   Required test coverage of 90% reached.
 ```
@@ -928,7 +981,7 @@ TOTAL   100%   Required test coverage of 90% reached.
   (`__post_init__` de un ValueObject, o un `raise` del handler)
 - CC > 10: extraé un método privado del aggregate o handler afectado
 
-En el ejemplo real, el resultado fue **9.60/10** de Pylint y **100%** de
+En el ejemplo real, el resultado fue **9.41/10** de Pylint y **100%** de
 coverage en `domain/` + `application/` — ver el detalle completo en
 [`VALIDATION-REPORT.md`](../../examples/code/reservas-hexagonal/VALIDATION-REPORT.md).
 
@@ -982,16 +1035,16 @@ docs/reports/US-070-report.md
 ## Tests
 | Suite | Cantidad | Resultado |
 |---|---|---|
-| Unitarios | 25 | ✅ Todos pasan |
-| Integración | 7 | ✅ Todos pasan |
+| Unitarios | 29 | ✅ Todos pasan |
+| Integración | 9 | ✅ Todos pasan |
 | BDD | 5 escenarios | ✅ Todos pasan |
 
 ## Quality Gates
 | Métrica | Umbral | Resultado | Estado |
 |---|---|---|---|
-| Pylint (domain/+application/) | ≥ 8.0 | 9.60/10 | ✅ APROBADO |
+| Pylint (domain/+application/) | ≥ 8.0 | 9.41/10 | ✅ APROBADO |
 | Coverage (domain/+application/) | ≥ 90% | 100% | ✅ APROBADO |
-| CC máx. por función | ≤ 10 | A (máx. 3) | ✅ APROBADO |
+| CC máx. por función | ≤ 10 | A (máx. 4) | ✅ APROBADO |
 
 **Estado final: APROBADO**
 ```
@@ -1009,17 +1062,18 @@ docs/reports/US-070-report.md
 ### Checklist Completo
 
 **Código:**
-- [x] 8 componentes del BC implementados en el orden obligatorio
+- [x] Componentes del BC implementados en el orden obligatorio
 - [x] `domain/` sin ningún import de `infrastructure/` o `api/`
+- [x] `api/` sin ningún import de `domain/` o `infrastructure/`
 - [x] Type hints y docstrings en todos los componentes
 
 **Tests:**
-- [x] 25 tests unitarios — 100% passing
-- [x] 7 tests de integración — 100% passing
+- [x] 29 tests unitarios — 100% passing
+- [x] 9 tests de integración — 100% passing
 - [x] 5 escenarios BDD — 100% passing
 
 **Calidad:**
-- [x] Pylint 9.60/10 (umbral: 8.0)
+- [x] Pylint 9.41/10 (umbral: 8.0)
 - [x] Complejidad Ciclomática: A en todo el BC (umbral: ≤10)
 - [x] Coverage 100% en domain/+application/ (umbral: 90%)
 
@@ -1037,9 +1091,9 @@ cd examples/code/reservas-hexagonal
 python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 
-# PYTHONPATH=src es necesario porque el código vive en src/reservas/
-# (pytest lo resuelve solo vía pytest.ini; uvicorn no)
-PYTHONPATH=src uvicorn main:app --reload
+# --app-dir src: el código vive en src/ (pytest lo resuelve vía pytest.ini)
+# --factory: crear_app() arma la aplicación con sus dependencias
+uvicorn --factory bootstrap:crear_app --app-dir src --reload
 ```
 
 La API queda disponible en `http://localhost:8000` (Swagger UI en `/docs`).
@@ -1073,10 +1127,10 @@ curl -X POST http://localhost:8000/reservas/ \
     "hora_fin": "21:30:00",
     "cliente_nombre": "Bruno"
   }'
-# → 409 {"detail": "Ya existe una reserva para mesa-1 el 2026-12-24 en el horario 20:00:00-22:00:00"}
+# → 409 {"detail": "Ya existe una reserva para mesa-1 el 2026-12-24 que se superpone con el horario 20:30:00-21:30:00"}
 ```
 
-Corré la suite completa para confirmar los 39 tests en verde:
+Corré la suite completa para confirmar los 43 tests en verde:
 
 ```bash
 pytest
@@ -1097,12 +1151,12 @@ python ~/.claude-dev-kit/install/installer.py --profile hexagonal-ddd-bc --yes
 ### Problema: `ModuleNotFoundError: No module named 'reservas'`
 
 **Causa:** el código vive en `src/reservas/`, pero el comando que ejecutaste
-no tiene `src/` en el `PYTHONPATH`. `pytest` lo resuelve solo (vía
-`pythonpath = . src` en `pytest.ini`); `uvicorn` no.
+no sabe que `src/` es la raíz. `pytest` lo resuelve solo (vía
+`pythonpath = src` en `pytest.ini`); a `uvicorn` hay que indicárselo.
 
 **Solución:**
 ```bash
-PYTHONPATH=src uvicorn main:app --reload
+uvicorn --factory bootstrap:crear_app --app-dir src --reload
 ```
 
 ### Problema: pytest falla con `'US-070' not found in markers configuration option`

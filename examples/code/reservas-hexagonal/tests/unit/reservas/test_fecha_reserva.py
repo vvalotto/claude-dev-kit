@@ -1,38 +1,26 @@
 """Tests unitarios para FechaReserva."""
 
-from datetime import date, timedelta
+from datetime import date
 
 import pytest
 
 from reservas.domain.value_objects.fecha_reserva import FechaReserva
 
 
-class TestCreacion:
-    """Tests de creación e inicialización."""
+class TestEsAnteriorA:
+    """Tests de la comparación con un día dado."""
 
-    def test_crear_con_fecha_futura(self):
-        """Verifica que se crea correctamente con una fecha futura."""
-        manana = date.today() + timedelta(days=1)
-        fecha = FechaReserva(manana)
-
-        assert fecha.valor == manana
-
-    def test_crear_con_hoy(self):
-        """Verifica que acepta la fecha de hoy."""
-        fecha = FechaReserva(date.today())
-
-        assert fecha.es_hoy() is True
-
-
-class TestValidacion:
-    """Tests de validación de datos y errores."""
-
-    def test_rechaza_fecha_pasada(self):
-        """Verifica que una fecha pasada es rechazada."""
-        ayer = date.today() - timedelta(days=1)
-
-        with pytest.raises(ValueError):
-            FechaReserva(ayer)
+    @pytest.mark.parametrize(
+        ("dia", "esperado"),
+        [
+            (date(2030, 1, 14), False),
+            (date(2030, 1, 15), False),
+            (date(2030, 1, 16), True),
+        ],
+    )
+    def test_compara_con_el_dia_recibido(self, dia, esperado):
+        """Verifica el día previo, el mismo día y el siguiente."""
+        assert FechaReserva(date(2030, 1, 15)).es_anterior_a(dia) is esperado
 
 
 class TestIgualdad:
@@ -40,12 +28,8 @@ class TestIgualdad:
 
     def test_dos_fechas_iguales_son_iguales(self):
         """Verifica igualdad por valor, no por identidad."""
-        manana = date.today() + timedelta(days=1)
-
-        assert FechaReserva(manana) == FechaReserva(manana)
+        assert FechaReserva(date(2030, 1, 15)) == FechaReserva(date(2030, 1, 15))
 
     def test_str_representa_iso(self):
         """Verifica que __str__ devuelve formato ISO."""
-        manana = date.today() + timedelta(days=1)
-
-        assert str(FechaReserva(manana)) == manana.isoformat()
+        assert str(FechaReserva(date(2030, 1, 15))) == "2030-01-15"

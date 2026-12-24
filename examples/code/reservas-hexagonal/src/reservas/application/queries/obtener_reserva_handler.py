@@ -2,10 +2,18 @@
 
 from dataclasses import dataclass
 from datetime import date, time
-from typing import Optional
 
-from reservas.domain.aggregates.reserva import EstadoReserva
+from reservas.domain.errors import ReservaNoEncontradaError
 from reservas.domain.ports.reserva_repository import ReservaRepository
+
+# ReservaNoEncontradaError forma parte del contrato del caso de uso: api/ la
+# importa desde acá porque no puede importar domain/.
+__all__ = [
+    "ObtenerReservaHandler",
+    "ObtenerReservaQuery",
+    "ReservaDTO",
+    "ReservaNoEncontradaError",
+]
 
 
 @dataclass(frozen=True)
@@ -25,7 +33,7 @@ class ReservaDTO:
     hora_inicio: time
     hora_fin: time
     cliente_nombre: str
-    estado: EstadoReserva
+    estado: str
 
 
 class ObtenerReservaHandler:
@@ -37,11 +45,15 @@ class ObtenerReservaHandler:
     def __init__(self, repository: ReservaRepository) -> None:
         self._repository = repository
 
-    def handle(self, query: ObtenerReservaQuery) -> Optional[ReservaDTO]:
-        """Devuelve el DTO de la reserva solicitada, o None si no existe."""
+    def handle(self, query: ObtenerReservaQuery) -> ReservaDTO:
+        """Devuelve el DTO de la reserva solicitada.
+
+        Raises:
+            ReservaNoEncontradaError: Si no existe una reserva con ese id.
+        """
         reserva = self._repository.obtener_por_id(query.reserva_id)
         if reserva is None:
-            return None
+            raise ReservaNoEncontradaError(f"No existe la reserva {query.reserva_id}")
 
         return ReservaDTO(
             id=reserva.id,
@@ -50,5 +62,5 @@ class ObtenerReservaHandler:
             hora_inicio=reserva.horario.hora_inicio,
             hora_fin=reserva.horario.hora_fin,
             cliente_nombre=reserva.cliente_nombre,
-            estado=reserva.estado,
+            estado=reserva.estado.value,
         )

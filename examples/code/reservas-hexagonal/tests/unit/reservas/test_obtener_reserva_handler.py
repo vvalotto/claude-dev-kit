@@ -1,55 +1,56 @@
-"""Tests unitarios para ObtenerReservaHandler."""
+"""Tests unitarios para ObtenerReservaHandler, con un doble del repositorio."""
 
-from datetime import date, time, timedelta
+from datetime import date, time
+from unittest.mock import create_autospec
 
 import pytest
 
-from reservas.application.commands.crear_reserva_handler import (
-    CrearReservaComando,
-    CrearReservaHandler,
-)
 from reservas.application.queries.obtener_reserva_handler import (
     ObtenerReservaHandler,
     ObtenerReservaQuery,
+    ReservaDTO,
+    ReservaNoEncontradaError,
 )
-from reservas.infrastructure.repositories.reserva_repository_memoria import (
-    ReservaRepositoryMemoria,
-)
+from reservas.domain.aggregates.reserva import Reserva
+from reservas.domain.ports.reserva_repository import ReservaRepository
+from reservas.domain.value_objects.fecha_reserva import FechaReserva
+from reservas.domain.value_objects.rango_horario import RangoHorario
+
+
+@pytest.fixture
+def repository():
+    """Doble del repositorio."""
+    return create_autospec(ReservaRepository, instance=True)
 
 
 class TestObtenerReservaHandler:
     """Tests de la query ObtenerReservaHandler."""
 
-    @pytest.fixture
-    def repository(self):
-        """Repositorio en memoria limpio para cada test."""
-        return ReservaRepositoryMemoria()
-
     def test_devuelve_dto_de_reserva_existente(self, repository):
-        """Verifica que devuelve un ReservaDTO con los datos correctos."""
-        crear_handler = CrearReservaHandler(repository)
-        reserva_id = crear_handler.handle(
-            CrearReservaComando(
-                recurso_id="mesa-1",
-                fecha=date.today() + timedelta(days=1),
-                hora_inicio=time(10, 0),
-                hora_fin=time(11, 0),
-                cliente_nombre="Ana",
-            )
+        """Verifica que traduce el aggregate a un DTO de datos simples."""
+        repository.obtener_por_id.return_value = Reserva(
+            reserva_id="reserva-1",
+            recurso_id="mesa-1",
+            fecha=FechaReserva(date(2030, 1, 16)),
+            horario=RangoHorario(time(10, 0), time(11, 0)),
+            cliente_nombre="Ana",
         )
 
-        handler = ObtenerReservaHandler(repository)
-        dto = handler.handle(ObtenerReservaQuery(reserva_id=reserva_id))
+        dto = ObtenerReservaHandler(repository).handle(ObtenerReservaQuery("reserva-1"))
 
-        assert dto is not None
-        assert dto.id == reserva_id
-        assert dto.recurso_id == "mesa-1"
-        assert dto.cliente_nombre == "Ana"
+        assert dto == ReservaDTO(
+            id="reserva-1",
+            recurso_id="mesa-1",
+            fecha=date(2030, 1, 16),
+            hora_inicio=time(10, 0),
+            hora_fin=time(11, 0),
+            cliente_nombre="Ana",
+            estado="CONFIRMADA",
+        )
 
-    def test_devuelve_none_si_no_existe(self, repository):
-        """Verifica que devuelve None cuando la reserva no existe."""
-        handler = ObtenerReservaHandler(repository)
+    def test_falla_si_no_existe(self, repository):
+        """Verifica que informa con un error propio que la reserva no existe."""
+        repository.obtener_por_id.return_value = None
 
-        dto = handler.handle(ObtenerReservaQuery(reserva_id="no-existe"))
-
-        assert dto is None
+        with pytest.raises(ReservaNoEncontradaError):
+            ObtenerReservaHandler(repository).handle(ObtenerReservaQuery("no-existe"))

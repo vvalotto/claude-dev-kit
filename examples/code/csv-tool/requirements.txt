@@ -1,7 +1,8 @@
 # Testing
-pytest>=8.0.0
-pytest-bdd>=7.0.0
+pytest>=8.4.0
+pytest-bdd>=8.1.0
 pytest-cov>=4.1.0
+pytest-mock>=3.14.0
 
 # Code Quality
 pylint>=3.0.0

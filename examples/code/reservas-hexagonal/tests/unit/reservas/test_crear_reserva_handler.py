@@ -1,23 +1,26 @@
-"""Tests unitarios para CrearReservaHandler."""
+"""Tests unitarios para CrearReservaHandler, con dobles de sus puertos."""
 
-from datetime import date, time, timedelta
+from datetime import datetime, time, timedelta, timezone
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
 from reservas.application.commands.crear_reserva_handler import (
     CrearReservaComando,
     CrearReservaHandler,
+    ReservaSolapadaError,
 )
-from reservas.domain.errors import ReservaSolapadaError
-from reservas.infrastructure.repositories.reserva_repository_memoria import (
-    ReservaRepositoryMemoria,
-)
+from reservas.domain.events.reserva_creada import ReservaCreada
+from reservas.domain.ports.publicador_eventos import PublicadorEventos
+from reservas.domain.ports.reserva_repository import ReservaRepository
+
+AHORA = datetime(2030, 1, 15, 9, 0, tzinfo=timezone.utc)
 
 
 def _comando(**overrides) -> CrearReservaComando:
     defaults = {
         "recurso_id": "mesa-1",
-        "fecha": date.today() + timedelta(days=1),
+        "fecha": AHORA.date() + timedelta(days=1),
         "hora_inicio": time(10, 0),
         "hora_fin": time(11, 0),
         "cliente_nombre": "Ana",
@@ -26,46 +29,65 @@ def _comando(**overrides) -> CrearReservaComando:
     return CrearReservaComando(**defaults)
 
 
+@pytest.fixture
+def repository():
+    """Doble del repositorio, sin reservas que se superpongan."""
+    doble = create_autospec(ReservaRepository, instance=True)
+    doble.existe_solapamiento.return_value = False
+    return doble
+
+
+@pytest.fixture
+def publicador():
+    """Doble del publicador de eventos."""
+    return create_autospec(PublicadorEventos, instance=True)
+
+
+@pytest.fixture
+def handler(repository, publicador):
+    """Handler con reloj e identificador fijos."""
+    return CrearReservaHandler(
+        repository, publicador, reloj=lambda: AHORA, nuevo_id=lambda: "reserva-1"
+    )
+
+
 class TestCrearReservaHandler:
-    """Tests de creación e inicialización."""
+    """Tests del caso de uso."""
 
-    @pytest.fixture
-    def repository(self):
-        """Repositorio en memoria limpio para cada test."""
-        return ReservaRepositoryMemoria()
+    def test_guarda_la_reserva_y_devuelve_su_id(self, handler, repository):
+        """Verifica que handle() persiste la reserva y devuelve el id generado."""
+        assert handler.handle(_comando()) == "reserva-1"
 
-    def test_crea_reserva_y_devuelve_id(self, repository):
-        """Verifica que handle() persiste la reserva y devuelve su id."""
-        handler = CrearReservaHandler(repository)
+        guardada = repository.guardar.call_args.args[0]
+        assert guardada.id == "reserva-1"
+        assert guardada.cliente_nombre == "Ana"
 
-        reserva_id = handler.handle(_comando())
+    def test_publica_el_evento_despues_de_guardar(self, handler, repository, publicador):
+        """Verifica el orden: primero se persiste, después se publica."""
+        orden = Mock()
+        orden.attach_mock(repository.guardar, "guardar")
+        orden.attach_mock(publicador.publicar, "publicar")
 
-        assert repository.obtener_por_id(reserva_id) is not None
-
-    def test_rechaza_solapamiento_mismo_recurso_y_horario(self, repository):
-        """Verifica que una segunda reserva solapada es rechazada."""
-        handler = CrearReservaHandler(repository)
         handler.handle(_comando())
+
+        assert [llamada[0] for llamada in orden.mock_calls] == ["guardar", "publicar"]
+        evento = publicador.publicar.call_args.args[0]
+        assert isinstance(evento, ReservaCreada)
+        assert evento.ocurrido_en == AHORA
+
+    def test_rechaza_una_reserva_solapada(self, handler, repository, publicador):
+        """Verifica que un solapamiento no guarda ni publica nada."""
+        repository.existe_solapamiento.return_value = True
 
         with pytest.raises(ReservaSolapadaError):
-            handler.handle(_comando(cliente_nombre="Otro cliente"))
+            handler.handle(_comando())
 
-    def test_permite_mismo_recurso_en_horario_distinto(self, repository):
-        """Verifica que el mismo recurso admite reservas sin solapamiento."""
-        handler = CrearReservaHandler(repository)
-        handler.handle(_comando())
+        repository.guardar.assert_not_called()
+        publicador.publicar.assert_not_called()
 
-        segundo_id = handler.handle(
-            _comando(hora_inicio=time(12, 0), hora_fin=time(13, 0))
-        )
+    def test_rechaza_una_fecha_pasada_segun_el_reloj(self, handler, repository):
+        """Verifica que usa el reloj recibido para decidir qué es pasado."""
+        with pytest.raises(ValueError):
+            handler.handle(_comando(fecha=AHORA.date() - timedelta(days=1)))
 
-        assert repository.obtener_por_id(segundo_id) is not None
-
-    def test_permite_recurso_distinto_mismo_horario(self, repository):
-        """Verifica que recursos distintos no compiten por el mismo horario."""
-        handler = CrearReservaHandler(repository)
-        handler.handle(_comando())
-
-        segundo_id = handler.handle(_comando(recurso_id="mesa-2"))
-
-        assert repository.obtener_por_id(segundo_id) is not None
+        repository.guardar.assert_not_called()

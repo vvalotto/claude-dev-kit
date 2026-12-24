@@ -1,6 +1,6 @@
 """AggregateRoot Reserva del BC Reservas."""
 
-import uuid
+from datetime import datetime
 from enum import Enum
 
 from reservas.domain.events.reserva_creada import ReservaCreada
@@ -47,14 +47,26 @@ class Reserva:
     @classmethod
     def crear(
         cls,
+        reserva_id: str,
         recurso_id: str,
         fecha: FechaReserva,
         horario: RangoHorario,
         cliente_nombre: str,
+        ahora: datetime,
     ) -> "Reserva":
-        """Factory que crea una nueva reserva y registra su DomainEvent."""
+        """Factory que crea una nueva reserva y registra su DomainEvent.
+
+        Recibe el id y el momento actual desde afuera: el dominio no
+        consulta el reloj ni genera valores al azar.
+
+        Raises:
+            ValueError: Si la fecha ya pasó o falta un dato obligatorio.
+        """
+        if fecha.es_anterior_a(ahora.date()):
+            raise ValueError("La fecha de reserva no puede ser en el pasado")
+
         reserva = cls(
-            reserva_id=str(uuid.uuid4()),
+            reserva_id=reserva_id,
             recurso_id=recurso_id,
             fecha=fecha,
             horario=horario,
@@ -67,6 +79,7 @@ class Reserva:
                 fecha=fecha.valor,
                 hora_inicio=horario.hora_inicio,
                 hora_fin=horario.hora_fin,
+                ocurrido_en=ahora,
             )
         )
         return reserva
