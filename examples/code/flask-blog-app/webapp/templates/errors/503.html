@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Servicio no disponible - Blog Application{% endblock %}
+
+{% block content %}
+<div class="empty-state">
+    <h1>El blog no está disponible</h1>
+    <p>No pudimos comunicarnos con el servicio de posts. Probá de nuevo en unos minutos.</p>
+    <a href="{{ url_for('main.index') }}" class="btn btn-primary">Reintentar</a>
+</div>
+{% endblock %}
