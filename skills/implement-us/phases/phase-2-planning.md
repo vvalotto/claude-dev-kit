@@ -95,7 +95,7 @@ python .claude/scripts/validate-setup.py --plan {US_ID} --criteria {M}
 Comprueba que:
 
 - existe `docs/plans/{US_ID}-plan.md`;
-- no quedaron placeholders sin completar (`{COMPONENT_1_NAME}`, `{US_ID}`, etc.);
+- no quedaron placeholders sin completar (`{COMPONENT_1_NAME}`, `{US_ID}`, etc.); los parámetros en minúscula de una ruta web, como `/reservas/{id}`, no cuentan;
 - hay al menos una tarea con el formato `- [ ] T{n} — …`, con numeración consecutiva;
 - cada tarea declara `Contrato:` con firmas como subitems o `ninguno — motivo`;
 - cada `AC1…AC{M}` aparece en el `Cubre:` de al menos una tarea;

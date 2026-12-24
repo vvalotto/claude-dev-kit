@@ -7,6 +7,18 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/spec/v2.0.0
 
 ## [Sin publicar]
 
+### Agregado
+
+- Colección de divulgación en `docs/divulgacion/pdf/`: once PDFs que explican el método, sus fases y sus perfiles.
+
+### Corregido
+
+- `validate-setup.py --plan` ya no toma como placeholder el parámetro de una ruta web (`/reservas/{id}`).
+- `validate-setup.py --report` muestra una fila por escenario y cuenta escenarios; antes agrupaba por
+  criterio y un criterio con dos escenarios figuraba como uno.
+- La Fase 0 y `skill.md` coinciden en cómo se retoma una US: decide el tracking, y los artefactos solo
+  orientan cuando no hay tracking o no coincide con ellos.
+
 ---
 
 ## [2.0.0] - 2026-12-23

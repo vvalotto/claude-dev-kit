@@ -879,6 +879,15 @@ COVERS_RE = re.compile(r"^\s+- Cubre:\s*(.*)$")
 CONTRACT_RE = re.compile(r"^(\s+)- Contrato:\s*(.*)$")
 NO_CONTRACT_RE = re.compile(r"^ninguno\s*[—-]\s*\S", re.IGNORECASE)
 PLACEHOLDER_RE = re.compile(r"\{[^{}\n]+\}")
+# Ruta web: empieza con / al principio de una palabra (`/reservas/{id}`). `src/{bc}/` y `{ruta/archivo.py}` no lo son.
+WEB_ROUTE_RE = re.compile(r"(?<![\w.}/-])/[^\s`\"'()]+")
+ROUTE_PARAM_RE = re.compile(r"\{[a-z_][a-z0-9_]*(?::[a-z]+)?\}")
+
+
+def find_placeholders(text: str) -> List[str]:
+    """Placeholders sin completar, sin contar los parámetros en minúscula de las rutas web (`/reservas/{id}`)."""
+    text = WEB_ROUTE_RE.sub(lambda route: ROUTE_PARAM_RE.sub("", route.group(0)), text)
+    return sorted(set(PLACEHOLDER_RE.findall(text)))
 
 
 def validate_plan_text(text: str, criteria: int = None) -> Tuple[List[str], int, int]:
@@ -889,7 +898,7 @@ def validate_plan_text(text: str, criteria: int = None) -> Tuple[List[str], int,
     problems: List[str] = []
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
 
-    leftovers = sorted(set(PLACEHOLDER_RE.findall(text)))
+    leftovers = find_placeholders(text)
     if leftovers:
         problems.append("placeholders sin completar: " + ", ".join(leftovers[:5])
                         + (" …" if len(leftovers) > 5 else ""))
@@ -1775,47 +1784,73 @@ def render_components(tasks: List[Dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def bdd_status_by_ac(junit_text: str) -> Dict[int, str]:
-    """Resultado por criterio a partir del JUnit: 'pasa', 'falla' o 'saltado' (el peor de sus escenarios)."""
+def bdd_test_name(scenario: str) -> str:
+    """Nombre del test que pytest-bdd genera con `scenarios()` a partir del título del escenario."""
+    name = re.sub(r"\W", "", scenario.replace(" ", "_"))
+    return "test_" + re.sub(r"^\d+_*", "", name).lower()
+
+
+def bdd_scenario_results(feature_text: str, junit_text: Optional[str]) -> List[Tuple[int, str, Optional[str]]]:
+    """Resultado de cada escenario del .feature: [(criterio, nombre, 'pasa' | 'saltado' | 'falla' | None)].
+
+    Cada escenario se busca en el JUnit por el nombre que le da pytest-bdd; los ejemplos de un
+    Scenario Outline cuentan como un escenario, con el peor de sus resultados. Si el test tiene otro
+    nombre (escrito a mano), se usa el peor de los tests del criterio que quedaron sin asignar. None
+    significa que no hay resultado.
+    """
     import xml.etree.ElementTree as ET
 
-    order = {"pasa": 0, "saltado": 1, "falla": 2}
-    status: Dict[int, str] = {}
-    for case in ET.fromstring(junit_text).iter("testcase"):
-        match = BDD_TEST_RE.match(case.get("name", ""))
-        if not match:
+    order = ("pasa", "saltado", "falla")
+    cases: Dict[str, List[str]] = {}
+    for case in ET.fromstring(junit_text).iter("testcase") if junit_text else ():
+        if not BDD_TEST_RE.match(case.get("name", "")):
             continue
         if case.find("failure") is not None or case.find("error") is not None:
-            current = "falla"
+            status = "falla"
         elif case.find("skipped") is not None:
-            current = "saltado"
+            status = "saltado"
         else:
-            current = "pasa"
-        ac = int(match.group(1))
-        if ac not in status or order[current] > order[status[ac]]:
-            status[ac] = current
-    return status
+            status = "pasa"
+        cases.setdefault(case.get("name", "").split("[")[0], []).append(status)
+
+    results: List[Tuple[int, str, Optional[str]]] = []
+    unmatched: Dict[int, List[int]] = {}
+    for raw in feature_text.splitlines():
+        scenario = SCENARIO_RE.match(raw.strip())
+        title = scenario.group(1).strip() if scenario else ""
+        ac = re.match(r"^AC(\d+)\s+[—–-]\s+(.*)$", title)
+        if not ac:
+            continue
+        found = cases.pop(bdd_test_name(title), None)
+        if found is None:
+            unmatched.setdefault(int(ac.group(1)), []).append(len(results))
+        results.append((int(ac.group(1)), ac.group(2).strip(), max(found, key=order.index) if found else None))
+
+    for number, positions in unmatched.items():
+        spare = [statuses for name, statuses in cases.items() if int(BDD_TEST_RE.match(name).group(1)) == number]
+        if len(spare) < len(positions):
+            continue
+        worst = max((status for statuses in spare for status in statuses), key=order.index)
+        for position in positions:
+            results[position] = (number, results[position][1], worst)
+    return results
 
 
 def render_criteria(feature_text: Optional[str], junit_text: Optional[str], manual: List[int]) -> str:
-    """Tabla criterio → escenario → resultado. Sin BDD (feature None) lo dice explícitamente."""
+    """Tabla con una fila por escenario. Sin BDD (feature None) lo dice explícitamente."""
     if feature_text is None:
         return "La US no incluye escenarios BDD (`bdd: false` en el contexto)."
-    status = bdd_status_by_ac(junit_text) if junit_text else {}
-    names: Dict[int, str] = {}
-    for raw in feature_text.splitlines():
-        scenario = SCENARIO_RE.match(raw.strip())
-        if scenario:
-            ac = re.match(r"^AC(\d+)\s+[—–-]\s+(.*)$", scenario.group(1).strip())
-            if ac:
-                names.setdefault(int(ac.group(1)), ac.group(2).strip())
+    results = bdd_scenario_results(feature_text, junit_text)
+    declared = {ac for ac, _, _ in results}
+    results += [(ac, "(verificación manual)", None) for ac in manual if ac not in declared]
+    labels = {"pasa": "✅ pasa", "falla": "❌ falla", "saltado": "⚠️ saltado"}
     rows = ["| Criterio | Escenario | Resultado |", "|---|---|---|"]
-    for n in sorted(set(names) | set(manual)):
-        if n in manual and n not in status:
+    for ac, name, status in sorted(results, key=lambda row: row[0]):
+        if status is None and ac in manual:
             result = "verificación manual (confirmada por el usuario en la Fase 6)"
         else:
-            result = {"pasa": "✅ pasa", "falla": "❌ falla", "saltado": "⚠️ saltado"}.get(status.get(n, ""), "sin resultado")
-        rows.append(f"| AC{n} | {names.get(n, '(verificación manual)')} | {result} |")
+            result = labels.get(status or "", "sin resultado")
+        rows.append(f"| AC{ac} | {name} | {result} |")
     return "\n".join(rows)
 
 
@@ -1931,7 +1966,7 @@ def run_report(target: Path, us_id: str) -> int:
             return 1
         feature_text = features[0].read_text(encoding="utf-8")
         junit_text = junit.read_text(encoding="utf-8")
-        bdd_count = sum(1 for v in bdd_status_by_ac(junit_text).values() if v == "pasa")
+        bdd_count = sum(1 for _, _, status in bdd_scenario_results(feature_text, junit_text) if status == "pasa")
     counts = {"unit": count_collected(target, "tests/unit"), "integration": count_collected(target, "tests/integration"),
               "bdd": bdd_count}
     tracking_path = target / ".claude" / "tracking" / f"{us_id}-tracking.json"

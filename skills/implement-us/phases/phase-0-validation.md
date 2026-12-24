@@ -23,7 +23,7 @@ python .claude/scripts/validate-setup.py --context {US_ID}
 ```
 
 - Si es válido, preguntá al usuario:
-  - **[retomar]** — conservá el contexto existente, no repitas esta fase y devolvé el control al orquestador (`skill.md`), que determina la próxima fase pendiente según los artefactos que ya existen.
+  - **[retomar]** — conservá el contexto existente, no repitas esta fase y devolvé el control al orquestador (`skill.md`), que determina la próxima fase según el **tracking**; los artefactos solo orientan si no hay tracking o no coincide con ellos. Si el tracking muestra la Fase 0 todavía en curso, primero completá el Checklist de Salida y cerrala con el Paso 9.
   - **[rehacer]** — empezá desde el Paso 1; el contexto se sobrescribe en el Paso 7.
 - Si es inválido, informá qué claves faltan y empezá desde el Paso 1.
 
